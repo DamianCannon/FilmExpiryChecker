@@ -40,6 +40,12 @@ builder.Services.AddSingleton<CurrentSettings>();
 builder.Services.AddSingleton<ServiceCatalog>();
 builder.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();
 
+// In cinemas (#59): the nearby cinemas' suggestions, read when the page opens and after each daily refresh.
+builder.Services.AddSingleton<Func<FilmExpiryChecker.Config.AppSettings, CancellationToken, Task<FilmExpiryChecker.Cinemas.CinemaSuggestionsResult>>>(services =>
+    (settings, ct) => new FilmExpiryChecker.Cinemas.CinemaSuggestions(services.GetRequiredService<HttpClient>(), services.GetRequiredService<DataFolder>(),
+        services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILoggerFactory>()).ReadAsync(settings, ct));
+builder.Services.AddSingleton<FilmExpiryChecker.Web.Cinemas.CinemaService>();
+
 // Once a day: on starting, and whenever a page opens, refresh if the last success wasn't today.
 builder.Services.AddSingleton<AutoRefresh>();
 builder.Services.AddHostedService<AutoRefreshOnStart>();
@@ -50,6 +56,9 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+// Created now, not when the page first asks: it follows each daily refresh from the start (#59).
+app.Services.GetRequiredService<FilmExpiryChecker.Web.Cinemas.CinemaService>();
 
 if (!app.Environment.IsDevelopment())
 {
