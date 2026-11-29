@@ -45,6 +45,17 @@ public sealed class WebAppSpecs : IDisposable
         Assert.Contains("<footer class=\"status-bar\"", html);
     }
 
+    [Fact]
+    public async Task Only_the_status_bars_quiet_announcement_is_a_live_region_so_progress_isnt_read_out()
+    {
+        var html = await _app.CreateClient().GetStringAsync("/");
+
+        // #49: one live region, the one that speaks only when a refresh starts, finishes or fails.
+        Assert.DoesNotContain("aria-live", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "role=\"status\""));
+        Assert.Contains("class=\"visually-hidden status-announce\" role=\"status\"", html);
+    }
+
     [Theory]
     [InlineData("/counter")]
     [InlineData("/weather")]
