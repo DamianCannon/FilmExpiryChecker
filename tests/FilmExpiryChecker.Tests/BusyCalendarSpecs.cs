@@ -210,6 +210,7 @@ public sealed class BusyCalendarSpecs : IDisposable
         _context.Services.AddSingleton(data);
         _context.Services.AddSingleton(new CurrentSettings(data));
         _context.Services.AddSingleton(IdleCinemas.For(data));
+        _context.Services.AddSingleton(new FamilyCalendar(new HttpClient(new FakeHttp(_ => FakeHttp.NotFound()))));
         _context.Services.AddSingleton(new ServiceCatalog(new HttpClient(new FakeHttp(_ => FakeHttp.NotFound())), data, NullLoggerFactory.Instance));
         _context.Services.AddSingleton(new LatestResults(data));
         _context.Services.AddSingleton<IRefreshStatus>(new FakeRefreshStatus());

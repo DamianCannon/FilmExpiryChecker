@@ -24,7 +24,7 @@
     <label class="button seen-import" for="seen-export">Import the Letterboxd export…</label>
     @if (_message is not null)
     {
-        <p class="notice @(_error ? "notice--error" : "notice--ok")" role="status">@_message</p>
+        <p class="notice @(_error ? "notice--error" : "notice--ok")" role="@(_error ? "alert" : "status")">@_message</p>
     }
 </section>
 

@@ -45,6 +45,9 @@ builder.Services.AddSingleton<Func<FilmExpiryChecker.Config.AppSettings, Cancell
     (settings, ct) => new FilmExpiryChecker.Cinemas.CinemaSuggestions(services.GetRequiredService<HttpClient>(), services.GetRequiredService<DataFolder>(),
         services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILoggerFactory>()).ReadAsync(settings, ct));
 builder.Services.AddSingleton<FilmExpiryChecker.Web.Cinemas.CinemaService>();
+// Settings tries a new calendar address when it's saved (#79).
+builder.Services.AddSingleton(services => new FilmExpiryChecker.Cinemas.FamilyCalendar(services.GetRequiredService<HttpClient>(),
+    services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILoggerFactory>().CreateLogger<FilmExpiryChecker.Cinemas.FamilyCalendar>()));
 
 // Once a day: on starting, and whenever a page opens, refresh if the last success wasn't today.
 builder.Services.AddSingleton<AutoRefresh>();
