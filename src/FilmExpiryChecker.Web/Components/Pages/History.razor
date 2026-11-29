@@ -1,5 +1,6 @@
 @page "/history"
 @using System.Globalization
+@using FilmExpiryChecker.Reporting
 @using FilmExpiryChecker.Web.History
 @using FilmExpiryChecker.Web.Refresh
 @implements IDisposable
@@ -39,7 +40,7 @@ else
                         }
                         else
                         {
-                            <a class="button button--plain button--small" href="download/@(run.Id).csv" download>CSV</a>
+                            <a class="button button--plain button--small" href="download/@(run.Id).csv" download>Download CSV</a>
                             <button type="button" class="button button--plain button--small" @onclick="() => _confirming = run.Id">Delete</button>
                         }
                     </td>
@@ -93,7 +94,7 @@ else
     });
 
     private string When(DateTimeOffset ranAt) =>
-        TimeZoneInfo.ConvertTime(ranAt, Time.LocalTimeZone).ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+        Dates.DayAndTime(ranAt, Time.LocalTimeZone);
 
     public void Dispose() => Latest.Changed -= OnNewResults;
 }

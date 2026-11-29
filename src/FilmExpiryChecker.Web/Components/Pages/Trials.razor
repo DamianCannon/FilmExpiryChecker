@@ -25,7 +25,7 @@ else
     @foreach (var option in _options)
     {
         <section class="trial @(option.Leaving.Count > 0 ? "trial--urgent" : "")" @key="option.PackageId">
-            <h2>@option.Service <span class="count">(@Films(option.Films))</span></h2>
+            <h2>@option.Service <span class="count">(@Words.Count(option.Films, "film"))</span></h2>
             <p class="trial-summary">@option.Summary</p>
             @if (option.Leaving.Count > 0)
             {
@@ -95,7 +95,6 @@ else
 
     private static RenderFragment Link(TrialFilm film) => @<span><a href="https://letterboxd.com/film/@film.Film.Film.Slug/" target="_blank" rel="noopener">@film.Film.Film.Title</a>@(film.Film.Film.Year is { } year ? $" ({year})" : "")</span>;
 
-    private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
 
     public void Dispose()
     {

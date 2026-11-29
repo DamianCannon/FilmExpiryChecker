@@ -280,7 +280,7 @@
         var read = await Calendar.ReadAsync(address);
         return read.Problem is { } reason
             ? ($"That calendar couldn't be read ({reason}). Copy Google's \"secret address in iCal format\" again. Nothing was saved.", null)
-            : (null, $"Calendar connected: {(read.Busy.Count == 1 ? "1 busy time" : $"{read.Busy.Count} busy times")} in the next two weeks.");
+            : (null, $"Calendar connected: {FilmExpiryChecker.Reporting.Words.Count(read.Busy.Count, "busy time")} in the next two weeks.");
     }
 
     private bool UsernameChanged =>
