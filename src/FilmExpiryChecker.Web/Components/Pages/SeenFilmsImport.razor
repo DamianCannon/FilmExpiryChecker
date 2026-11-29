@@ -43,7 +43,7 @@
             var count = store.Films.Count;
             if (count == 0) return "None yet: import your Letterboxd export below.";
             var imported = store.ExportImportedAt is { } at
-                ? $"export imported {TimeZoneInfo.ConvertTime(at, Time.LocalTimeZone).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+                ? $"export imported {FilmExpiryChecker.Reporting.Dates.Date(at, Time.LocalTimeZone)}"
                 : "no export imported yet";
             return $"{count:N0} films known ({imported}).";
         }

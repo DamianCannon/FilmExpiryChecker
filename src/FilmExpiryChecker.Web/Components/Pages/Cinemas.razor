@@ -1,6 +1,8 @@
 @page "/cinemas"
 @using System.Globalization
 @using FilmExpiryChecker.Cinemas
+@using FilmExpiryChecker.Reporting
+@using FilmExpiryChecker.Web.Components.Results
 @using FilmExpiryChecker.Web.Cinemas
 @using FilmExpiryChecker.Web.Settings
 @implements IDisposable
@@ -36,7 +38,7 @@
     }
 
     <div class="cinema-bar">
-        <span class="cinema-count">@Films(_plan.Count) to suggest</span>
+        <span class="cinema-count">@Words.Count(_plan.Count, "film") to suggest</span>
         <label class="order">Order
             <select @bind="_order" @bind:after="Plan">
                 <option value="@CinemaOrder.Rating">Best rated first</option>
@@ -65,32 +67,28 @@
                 <span class="film-facts">@Facts(film)</span>
             </h2>
             <p class="ratings">
-                @if (film.Details?.LetterboxdRating is { } lb)
-                {
-                    <span class="rating-letterboxd" title="Letterboxd average out of 5">Letterboxd @lb.ToString("0.0", CultureInfo.InvariantCulture)</span>
-                }
-                @if (film.Details?.ImdbId is { } imdb)
-                {
-                    <a class="rating-imdb" href="https://www.imdb.com/title/@imdb/" target="_blank" rel="noopener" title="IMDb rating out of 10">IMDb @(film.Details.ImdbScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "")</a>
-                }
+                <Rating Source="Letterboxd" Named Score="film.Details?.LetterboxdRating" Votes="film.Details?.LetterboxdRatings"
+                        Href="@(film.Details?.Slug is { } lbSlug ? $"https://letterboxd.com/film/{lbSlug}/" : null)" />
+                <Rating Source="IMDb" Named Score="film.Details?.ImdbScore" Votes="film.Details?.ImdbVotes"
+                        Href="@(film.Details?.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
             </p>
             <ul class="showings">
                 @foreach (var (day, showings) in planned.Days)
                 {
                     <li>
-                        <span class="day">@day.ToString("ddd d MMM", CultureInfo.InvariantCulture)</span>
+                        <span class="day">@Dates.ShortDay(day)</span>
                         @foreach (var showing in showings)
                         {
                             var s = showing.Screening;
                             @if (showing.Clash is { } clash)
                             {
                                 <span class="showing showing--clash" title="Clashes with @clash.What">
-                                    @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema: clashes with @clash.What
+                                    @Dates.Time(s.Start) @s.Cinema: clashes with @clash.What
                                 </span>
                             }
                             else
                             {
-                                var label = $"{s.Start.ToString("HH:mm", CultureInfo.InvariantCulture)} {s.Cinema}{(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")}";
+                                var label = $"{Dates.Time(s.Start)} {s.Cinema}{(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")}";
                                 @if (s.BookingUrl is { } book)
                                 {
                                     <a class="showing" href="@book" target="_blank" rel="noopener" title="Book at @s.Cinema">@label</a>
@@ -110,8 +108,8 @@
 
     <section class="cinema-rest">
         <p>
-            Also showing: @Films(latest.Films.Seen.Count) you've seen, @Films(latest.Films.Current.Count) released in the last
-            @Current.Load().Cinemas.CurrentReleaseMonths months, @latest.Films.Stage.Count recorded stage shows.
+            Also showing: @Words.Count(latest.Films.Seen.Count, "film") you've seen, @Words.Count(latest.Films.Current.Count, "film") released in the last
+            @LastMonths, @Words.Count(latest.Films.Stage.Count, "recorded stage show").
         </p>
         @if (latest.Films.Unidentified.Count > 0)
         {
@@ -186,22 +184,14 @@ else
         string.Join(" · ", new[] { film.Year?.ToString(CultureInfo.InvariantCulture), film.Screenings[0].RunningMinutes is { } m ? $"{m} min" : null }
             .Where(x => x is not null));
 
-    private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
+
+    /// <summary>"month", or "6 months": the period counted as current releases.</summary>
+    private string LastMonths => Current.Load().Cinemas.CurrentReleaseMonths is var m && m == 1 ? "month" : $"{m} months";
 
     private Task ReadAgain() => Service.ReadAsync(force: true);
 
     /// <summary>"today at 14:05", "yesterday at 21:30" or "on 27 Nov at 09:00", in the PC's time zone.</summary>
-    private string ReadWhen(DateTimeOffset? at)
-    {
-        if (at is null) return "";
-        var local = TimeZoneInfo.ConvertTime(at.Value, Time.LocalTimeZone);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone).DateTime);
-        var day = DateOnly.FromDateTime(local.DateTime);
-        var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
-        return day == today ? $"today at {time}"
-            : day == today.AddDays(-1) ? $"yesterday at {time}"
-            : $"on {local.ToString("d MMM", CultureInfo.InvariantCulture)} at {time}";
-    }
+    private string ReadWhen(DateTimeOffset? at) => at is { } a ? Dates.When(a, Time.GetUtcNow(), Time.LocalTimeZone) : "";
 
     public void Dispose()
     {

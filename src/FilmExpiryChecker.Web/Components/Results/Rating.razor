@@ -1,0 +1,39 @@
+@using System.Globalization
+@using FilmExpiryChecker.Reporting
+
+@* A film's IMDb or Letterboxd rating, shown the same way on every page (#81): the score to one decimal, "–" when there
+   isn't one, and the number of votes in its tooltip. *@
+
+@if (Href is { } href)
+{
+    <a class="@CssClass" href="@href" target="_blank" rel="noopener" title="@Tooltip">@Text</a>
+}
+else
+{
+    <span class="@CssClass" title="@Tooltip">@Text</span>
+}
+
+@code {
+    /// <summary>"IMDb" or "Letterboxd".</summary>
+    [Parameter, EditorRequired] public string Source { get; set; } = "";
+
+    [Parameter] public double? Score { get; set; }
+
+    [Parameter] public int? Votes { get; set; }
+
+    /// <summary>Its page on the site, if known.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>Whether to say whose rating it is ("IMDb 7.4"): where there's no column heading to say so.</summary>
+    [Parameter] public bool Named { get; set; }
+
+    private string CssClass => $"rating-{Source.ToLowerInvariant()}";
+
+    private string Score1 => Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–";
+
+    private string Text => Named ? $"{Source} {Score1}" : Score1;
+
+    private string Tooltip => Votes is { } n
+        ? $"{Source}: {Score1} from {Words.Count(n, Source == "IMDb" ? "vote" : "rating")}"
+        : Score is null ? $"No {Source} rating yet" : $"{Source}: {Score1}";
+}

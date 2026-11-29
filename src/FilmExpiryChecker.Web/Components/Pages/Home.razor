@@ -19,7 +19,7 @@
 {
     @* The page's heading, for screen readers and for focus on arriving (#80); the groups below are its sections. *@
     <h1 class="visually-hidden">Results</h1>
-    <p class="downloads"><a href="download/latest.csv" download>Download these results as CSV</a></p>
+    <p class="downloads"><a href="download/latest.csv" download>Download CSV</a></p>
     <ResultsView Run="_run" MyServices="_settings.JustWatch.MyServices" ExpiringSoonDays="_settings.JustWatch.ExpiringSoonDays"
                  CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" Previous="_previous" />
 }

@@ -25,14 +25,14 @@ public sealed record TrialOption(
         get
         {
             var others = OnlyHere.Count + AlsoElsewhere.Count;
-            var othersText = others == 1 ? "1 other" : $"{others} others";
+            var othersText = Words.Count(others, "other");
             return StartBy is { } by
                 ? $"A trial started by {Dates.Day(by)} covers {Count(Leaving.Count, "leaving film")}{(others > 0 ? $" and {othersText}" : "")}."
                 : $"A trial covers {Count(others, "film")}, none of them leaving soon.";
         }
     }
 
-    private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
+    private static string Count(int n, string what) => Words.Count(n, what);
 }
 
 /// <summary>

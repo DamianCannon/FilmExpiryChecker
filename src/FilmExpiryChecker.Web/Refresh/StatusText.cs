@@ -1,4 +1,4 @@
-using System.Globalization;
+using FilmExpiryChecker.Reporting;
 using FilmExpiryChecker.Running;
 
 namespace FilmExpiryChecker.Web.Refresh;
@@ -14,9 +14,6 @@ public sealed record StatusLine(string Text, double? Progress = null, bool Offer
 /// <summary>Words the status bar's line. Pure, so every case can be specified.</summary>
 public static class StatusText
 {
-    // Invariant month names are all three letters ("Sep"; en-GB gives "Sept").
-    private static readonly CultureInfo English = CultureInfo.InvariantCulture;
-
     /// <param name="shown">The results on screen, if any.</param>
     /// <param name="usernameSet">Whether there's a Letterboxd username to refresh with.</param>
     /// <param name="zone">The user's time zone, for "today" and "yesterday" and the times shown.</param>
@@ -25,7 +22,7 @@ public static class StatusText
         RefreshState.Running running => Running(running),
         RefreshState.Failed failed => Failed(failed, shown, now, zone),
         _ when shown is not null => new StatusLine(
-            $"Updated {When(shown.RanAt, now, zone)} · {Films(shown.Films)} · {shown.LeavingSoon} leaving soon{LastChances(shown.LastChances)}"),
+            $"Updated {When(shown.RanAt, now, zone)} · {Words.Count(shown.Films, "film")} · {shown.LeavingSoon} leaving soon{LastChances(shown.LastChances)}"),
         _ when !usernameSet => new StatusLine("No results yet. Set your Letterboxd username in Settings.", PointToSettings: true),
         _ => new StatusLine("No results yet. Press Refresh to check your watchlist."),
     };
@@ -53,27 +50,9 @@ public static class StatusText
     }
 
     /// <summary>"today at 07:12", "yesterday at 21:40", "on 25 Nov at 19:46" (with the year if it isn't this one).</summary>
-    public static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var local = TimeZoneInfo.ConvertTime(at, zone);
-        var day = Day(at, now, zone);
-        return day is "today" or "yesterday" ? $"{day} at {Time(local)}" : $"on {day} at {Time(local)}";
-    }
+    public static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone) => Dates.When(at, now, zone);
 
-    /// <summary>The local day of <paramref name="at"/>, each moment converted with its own offset (so a clocks-change is right).</summary>
-    private static string Day(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        var local = TimeZoneInfo.ConvertTime(at, zone);
-        var today = TimeZoneInfo.ConvertTime(now, zone).Date;
-        return local.Date == today ? "today"
-             : local.Date == today.AddDays(-1) ? "yesterday"
-             : local.Year == today.Year ? local.ToString("d MMM", English)
-             : local.ToString("d MMM yyyy", English);
-    }
-
-    private static string Time(DateTimeOffset local) => local.ToString("HH:mm", English);
-
-    private static string Films(int count) => count == 1 ? "1 film" : $"{count} films";
+    private static string Day(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone) => Dates.RelativeDay(at, now, zone);
 
     private static string LastChances(int count) => count switch
     {

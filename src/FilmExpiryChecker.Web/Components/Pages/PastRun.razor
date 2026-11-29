@@ -1,5 +1,6 @@
 @page "/history/{Id}"
 @using System.Globalization
+@using FilmExpiryChecker.Reporting
 @using FilmExpiryChecker.Storage
 @using FilmExpiryChecker.Web.Components.Results
 @using FilmExpiryChecker.Web.History
@@ -41,5 +42,5 @@ else
     }
 
     private string Heading => _run is null ? "Not found"
-        : "Results from " + TimeZoneInfo.ConvertTime(_run.RanAt, Time.LocalTimeZone).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        : "Results from " + Dates.Date(_run.RanAt, Time.LocalTimeZone);
 }

@@ -71,7 +71,7 @@ if (args.Contains("--list-services"))
     var lines = new List<string>
     {
         $"JustWatch streaming services — region: {settings.JustWatch.Region}",
-        $"Generated: {DateTime.Now:dd MMM yyyy HH:mm}",
+        $"Generated: {Dates.DayAndTime(DateTimeOffset.Now, TimeZoneInfo.Local)}",
         new string('-', 80),
         $"{"ID",-20} {"Display Name",-40} {"Technical Name"}",
         new string('-', 80)

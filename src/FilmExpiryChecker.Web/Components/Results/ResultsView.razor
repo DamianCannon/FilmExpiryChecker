@@ -78,7 +78,7 @@
 {
     var look = Look(group.Key);
     <section class="category @look.Css" @key="group.Key">
-        <h2><span class="group-icon" aria-hidden="true">@look.Icon</span> @group.First().CategoryDisplay <span class="count">(@Films(group.Count()))</span></h2>
+        <h2><span class="group-icon" aria-hidden="true">@look.Icon</span> @group.First().CategoryDisplay <span class="count">(@Words.Count(group.Count(), "film"))</span></h2>
         <div class="table-scroll"><table>
             <thead>
                 <tr>
@@ -138,13 +138,8 @@
                         {
                             <td>@Offers(film.RentOrBuyOffers)</td>
                         }
-                        <td class="rating imdb">
-                            @if (film.ImdbUrl is { } imdb)
-                            {
-                                <a href="@imdb" target="_blank" rel="noopener" title="@Votes(film.ImdbVotes, "IMDb votes")">@(film.ImdbScore is null ? "IMDb" : film.ImdbScoreDisplay)</a>
-                            }
-                        </td>
-                        <td class="rating letterboxd" title="@Votes(film.LetterboxdRatings, "Letterboxd ratings")">@film.LetterboxdRatingDisplay</td>
+                        <td class="rating imdb"><Rating Source="IMDb" Score="film.ImdbScore" Votes="film.ImdbVotes" Href="@film.ImdbUrl" /></td>
+                        <td class="rating letterboxd"><Rating Source="Letterboxd" Score="film.LetterboxdRating" Votes="film.LetterboxdRatings" /></td>
                     </tr>
                 }
             </tbody>
@@ -200,8 +195,6 @@
     private void Regroup() =>
         _groups = FilmOrders.Within(_results, _order).GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
 
-    private static string? Votes(int? n, string what) =>
-        n is { } count ? $"{count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} {what}" : null;
 
     private List<FilmResult> _results = new();
     private List<IGrouping<FilmCategory, FilmResult>> _groups = new();
@@ -229,7 +222,6 @@
         _ => "expiry",
     };
 
-    private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
 
     private sealed record Appearance(string Css, string Icon, bool ShowExpiry, bool ShowMine, bool ShowOther, bool ShowRentOrBuy = false);
 

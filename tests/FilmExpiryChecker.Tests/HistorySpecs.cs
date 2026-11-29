@@ -95,7 +95,7 @@ public sealed class HistorySpecs : IDisposable
         var row = _context.Render<History>().Find("tbody tr");
 
         Assert.Equal($"history/{run.Id}", row.QuerySelector("td a")!.GetAttribute("href"));
-        Assert.Equal($"download/{run.Id}.csv", row.QuerySelectorAll("a").Single(a => a.TextContent == "CSV").GetAttribute("href"));
+        Assert.Equal($"download/{run.Id}.csv", row.QuerySelectorAll("a").Single(a => a.TextContent == "Download CSV").GetAttribute("href"));
     }
 
     // ── Deleting ────────────────────────────────────────────────────────────────

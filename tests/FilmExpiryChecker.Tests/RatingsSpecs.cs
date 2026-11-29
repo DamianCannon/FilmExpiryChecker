@@ -175,18 +175,19 @@ public sealed class RatingsSpecs : IDisposable
         var imdb = row.QuerySelector(".imdb a")!;
         Assert.Equal("8.4", imdb.TextContent);
         Assert.Equal("https://www.imdb.com/title/tt0057565/", imdb.GetAttribute("href"));
-        Assert.Equal("1,000 IMDb votes", imdb.GetAttribute("title"));
+        Assert.Equal("IMDb: 8.4 from 1,000 votes", imdb.GetAttribute("title"));
         Assert.Equal("4.6", row.QuerySelector(".letterboxd")!.TextContent.Trim());
     }
 
     [Fact]
-    public void A_missing_rating_shows_blank_with_the_IMDb_link_kept_if_there_is_one()
+    public void A_missing_rating_shows_a_dash_with_the_IMDb_link_kept_if_there_is_one()
     {
         var rows = View(Run(Film("Unrated"), Film("Linked", imdbId: "tt1234567"))).FindAll(".cat3 tbody tr");
 
-        Assert.Equal("", rows[1].QuerySelector(".imdb")!.TextContent.Trim());     // "Unrated": no ID, no rating
-        Assert.Equal("", rows[1].QuerySelector(".letterboxd")!.TextContent.Trim());
-        Assert.Equal("IMDb", rows[0].QuerySelector(".imdb a")!.TextContent);       // "Linked": a link, no score
+        Assert.Equal("–", rows[1].QuerySelector(".imdb")!.TextContent.Trim());     // "Unrated": no ID, no rating (#81)
+        Assert.Equal("–", rows[1].QuerySelector(".letterboxd")!.TextContent.Trim());
+        Assert.Equal("–", rows[0].QuerySelector(".imdb a")!.TextContent);          // "Linked": a link, no score
+        Assert.Equal("No IMDb rating yet", rows[0].QuerySelector(".imdb a")!.GetAttribute("title"));
     }
 
     [Fact]

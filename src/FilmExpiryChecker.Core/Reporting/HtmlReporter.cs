@@ -73,7 +73,7 @@ public class HtmlReporter
             <body>
             <h1>🎬 Film Expiry Report</h1>
             <div class="summary">
-              <span>Generated: <strong>{{{DateTime.Now:dd MMM yyyy HH:mm}}}</strong></span>
+              <span>Generated: <strong>{{{Dates.DayAndTime(DateTimeOffset.Now, TimeZoneInfo.Local)}}}</strong></span>
               <span>Total watchlist films: <strong>{{{results.Count}}}</strong></span>
               <span>On your services: <strong>{{{onMyServices}}}</strong></span>
               <span class="urgent">Leaving soon: <strong>{{{leavingSoon}}}</strong></span>
