@@ -1,0 +1,105 @@
+@page "/trials"
+@using FilmExpiryChecker.Reporting
+@using FilmExpiryChecker.Web.Refresh
+@using FilmExpiryChecker.Web.Settings
+@implements IDisposable
+@inject LatestResults Latest
+@inject CurrentSettings Current
+@inject TimeProvider Time
+
+<PageTitle>Film Expiry Checker — Trials</PageTitle>
+
+<h1>Trials</h1>
+<p class="hint">Services you don't have, by what a free trial of each would let you watch from your watchlist. Films you can already watch on your services, or free, aren't counted.</p>
+
+@if (_options is null)
+{
+    <p>No results yet. Refresh first, and the services worth a trial will show here.</p>
+}
+else if (_options.Count == 0)
+{
+    <p class="trials-none">Everything on your watchlist that's streaming is on your services already: no trial needed.</p>
+}
+else
+{
+    @foreach (var option in _options)
+    {
+        <section class="trial @(option.Leaving.Count > 0 ? "trial--urgent" : "")" @key="option.PackageId">
+            <h2>@option.Service <span class="count">(@Films(option.Films))</span></h2>
+            <p class="trial-summary">@option.Summary</p>
+            @if (option.Leaving.Count > 0)
+            {
+                <h3>Leaving @option.Service soon</h3>
+                <ul class="trial-leaving">
+                    @foreach (var film in option.Leaving)
+                    {
+                        <li>@Link(film) — until @Dates.Day(film.LeavesThere!.Value)</li>
+                    }
+                </ul>
+            }
+            @if (option.OnlyHere.Count > 0)
+            {
+                <h3>Only on @option.Service</h3>
+                <ul class="trial-only">
+                    @foreach (var film in option.OnlyHere)
+                    {
+                        <li>@Link(film)</li>
+                    }
+                </ul>
+            }
+            @if (option.AlsoElsewhere.Count > 0)
+            {
+                <details>
+                    <summary>Also on other services you don't have (@option.AlsoElsewhere.Count)</summary>
+                    <ul class="trial-also">
+                        @foreach (var film in option.AlsoElsewhere)
+                        {
+                            <li>@Link(film)</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<TrialOption>? _options;
+
+    protected override void OnInitialized()
+    {
+        Plan();
+        Latest.Changed += OnChanged;
+        Current.Changed += OnChanged;
+    }
+
+    private void Plan()
+    {
+        var run = Latest.Run;
+        if (run is null)
+        {
+            _options = null;
+            return;
+        }
+        var settings = Current.Load();
+        var days = settings.JustWatch.ExpiringSoonDays;
+        var results = run.Group(settings.JustWatch.MyServices, days, Time);
+        _options = TrialPlanner.Plan(results, Dates.Today(Time.GetUtcNow(), Time.LocalTimeZone), days);
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Plan();
+        StateHasChanged();
+    });
+
+    private static RenderFragment Link(TrialFilm film) => @<span><a href="https://letterboxd.com/film/@film.Film.Film.Slug/" target="_blank" rel="noopener">@film.Film.Film.Title</a>@(film.Film.Film.Year is { } year ? $" ({year})" : "")</span>;
+
+    private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
+
+    public void Dispose()
+    {
+        Latest.Changed -= OnChanged;
+        Current.Changed -= OnChanged;
+    }
+}
