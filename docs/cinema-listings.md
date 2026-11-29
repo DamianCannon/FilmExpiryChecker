@@ -1,5 +1,23 @@
 # How each cinema publishes its listings
 
+> **Decided 29 Nov 2026 (the owner's choice):** all five cinemas are read from **Clusterflick**
+> (clusterflick.com), a free, open-source London cinema aggregator that publishes one JSON file per venue
+> (`https://clusterflick.com/datasets/venues/<venue>.json`), refreshed several times a day.
+> - **Venue IDs:** `phoenixcinema.co.uk`, `arthousecrouchend.co.uk`, `picturehouses.com-crouch-end`,
+>   `everymancinema.com-muswell-hill`, `myvue.com-north-finchley`.
+> - **Each film:** `title`, `category` (`movie`, `multiple-movies`, `shorts`, `talk`, `tv`), `themoviedb` (`title`,
+>   `releaseDate`), `overview` (`directors`, `duration` in ms), and `performances`.
+> - **Each performance:** `time` in epoch ms, `bookingUrl`, `screen`, `notes`, and `accessibility`, `occasions`
+>   and `status` flags.
+> - **Stage streams** (Met Opera, National Theatre Live, Royal Ballet and Opera) are listed as `movie`, so the app
+>   marks them by title.
+> - **Licence:** the data is CC BY 4.0, so the app credits Clusterflick. It's one person's project, "as is", so a
+>   cinema that can't be read is named, and the Phoenix falls back to its own page (below).
+> - **Polling:** at most hourly, the dataset page asks; the app keeps listings for a day.
+>
+> The research behind this choice: the sites themselves, below; and the alternatives, which were commercial APIs
+> (International Showtimes from €149 a month, MovieGlu by quote) or a headless browser of our own.
+
 The spike for **In cinemas** (#55), 29 Nov 2026. A few requests per site, spaced out, after reading each site's
 `robots.txt`. Fixtures are in `tests/FilmExpiryChecker.Tests/Fixtures/cinemas/`, trimmed to the structure the app
 reads, with synopses, cast and images left out.

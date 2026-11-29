@@ -1,0 +1,182 @@
+[
+  {
+    "category": "movie",
+    "overview": {
+      "directors": [
+        "Anton Corbijn"
+      ],
+      "duration": 6360000,
+      "categories": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-83129/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Silver Screen: Over-60s enjoy discounted tickets and a free tea or filter coffee at our Silver Screen shows",
+        "occasions": {},
+        "screen": "5",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796295600000
+      },
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-83180/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "",
+        "occasions": {},
+        "screen": "4",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1796316300000
+      }
+    ],
+    "showingId": "picturehouses.com-crouch-end-HO00018899",
+    "themoviedb": {
+      "id": 1084409,
+      "releaseDate": "2026-10-23",
+      "title": "A Talent for Murder"
+    },
+    "title": "A Talent for Murder",
+    "url": "https://www.picturehouses.com/movie-details/024/HO00018899/a-talent-for-murder"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "directors": [],
+      "duration": 1320000,
+      "categories": []
+    },
+    "performances": [
+      {
+        "accessibility": {
+          "babyFriendly": true
+        },
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-82886/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Toddler Time: Exclusively for preschool children and their parents or carers.",
+        "occasions": {},
+        "screen": "3",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1795946400000
+      }
+    ],
+    "showingId": "picturehouses.com-crouch-end-HO00015885",
+    "themoviedb": {
+      "id": 1324019,
+      "releaseDate": "2024-12-25",
+      "title": "Tiddler"
+    },
+    "title": "Tiddler",
+    "url": "https://www.picturehouses.com/movie-details/024/HO00015885/tiddler"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "directors": [
+        "Jordan Firstman"
+      ],
+      "duration": 7320000,
+      "categories": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-82873/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Preview",
+        "occasions": {
+          "preview": true
+        },
+        "screen": "1",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1798736400000
+      }
+    ],
+    "showingId": "picturehouses.com-crouch-end-HO00018988",
+    "themoviedb": {
+      "id": 1585239,
+      "releaseDate": "2026-11-04",
+      "title": "Club Kid"
+    },
+    "title": "Club Kid - Preview",
+    "url": "https://www.picturehouses.com/movie-details/024/HO00018988/club-kid-preview"
+  },
+  {
+    "category": "movie",
+    "overview": {
+      "directors": [
+        "Sam Yates"
+      ],
+      "duration": 9480000,
+      "categories": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-80440/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Screen Arts",
+        "occasions": {},
+        "screen": "4",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1801162800000
+      }
+    ],
+    "showingId": "picturehouses.com-crouch-end-HO00018461",
+    "themoviedb": {
+      "id": 1723978,
+      "releaseDate": "2026-11-05",
+      "title": "National Theatre Live: Golden Boy"
+    },
+    "title": "National Theatre Live: Golden Boy",
+    "url": "https://www.picturehouses.com/movie-details/024/HO00018461/national-theatre-live-golden-boy"
+  },
+  {
+    "category": "talk",
+    "overview": {
+      "directors": [],
+      "duration": 3600000,
+      "categories": []
+    },
+    "performances": [
+      {
+        "accessibility": {},
+        "bookingUrl": "https://web.picturehouses.com/order/showtimes/024-82870/seats",
+        "format": {
+          "dimension": "2d"
+        },
+        "notes": "Ad and Trailer Free\nLive via Satellite",
+        "occasions": {},
+        "screen": "4",
+        "status": {
+          "soldOut": false
+        },
+        "time": 1797163200000
+      }
+    ],
+    "showingId": "picturehouses.com-crouch-end-HO00019006",
+    "themoviedb": null,
+    "title": "Book Club: Impossible Creatures with Katherine Rundell - Broadcast",
+    "url": "https://www.picturehouses.com/movie-details/024/HO00019006/book-club-impossible-creatures-with-katherine-rundell-broadcast"
+  }
+]
