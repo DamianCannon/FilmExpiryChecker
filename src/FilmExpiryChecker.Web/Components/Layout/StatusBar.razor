@@ -114,7 +114,7 @@
         var results = run.Group(settings.JustWatch.MyServices, settings.JustWatch.ExpiringSoonDays, Time);
         var leavingSoon = results.Count(r =>
             r.Category is FilmCategory.LeavingSoonMyServices or FilmCategory.LeavingSoonOtherServices);
-        return new ResultsSummary(run.RanAt, results.Count, leavingSoon);
+        return new ResultsSummary(run.RanAt, results.Count, leavingSoon, results.Count(r => r.LastChance));
     }
 
     public void Dispose()

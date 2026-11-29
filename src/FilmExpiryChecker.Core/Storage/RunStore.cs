@@ -144,6 +144,10 @@ public sealed class RunStore(DataFolder data)
     /// <summary>The newest run that can be read, or null if there are none.</summary>
     public SavedRun? Latest() => List().Select(e => Load(e.Id)).FirstOrDefault(r => r is not null);
 
+    /// <summary>The saved run before the one with this id (the next older that can be read), if any (#50).</summary>
+    public SavedRun? Before(string id) =>
+        List().SkipWhile(e => e.Id != id).Skip(1).Select(e => Load(e.Id)).FirstOrDefault(r => r is not null);
+
     private string PathOf(string id) => Path.Combine(data.RunsFolder, id + ".json");
 
     private static DateTimeOffset? ParseTime(string id) =>

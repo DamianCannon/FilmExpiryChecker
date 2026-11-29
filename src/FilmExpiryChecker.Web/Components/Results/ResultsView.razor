@@ -16,6 +16,57 @@
     <span class="urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
 </div>
 
+@if (Previous is not null && _changes is { } changes)
+{
+    <section class="since" aria-labelledby="since-heading">
+        <h2 id="since-heading">Since @Web.Refresh.StatusText.When(Previous.RanAt, _now, Time.LocalTimeZone)</h2>
+        @if (!changes.Any)
+        {
+            <p class="since-none">Nothing has changed on your services.</p>
+        }
+        @if (changes.NewlyLeaving.Count > 0)
+        {
+            <h3 class="since-leaving">Now leaving your services</h3>
+            <ul>
+                @foreach (var film in changes.NewlyLeaving)
+                {
+                    <li>@Name(film) — leaving @film.ExpiryDisplay@(film.LastChance ? ", last chance" : $", stays on {film.StaysOn}")</li>
+                }
+            </ul>
+        }
+        @if (changes.Lost.Count > 0)
+        {
+            <h3 class="since-lost">Gone from your services</h3>
+            <ul>
+                @foreach (var lost in changes.Lost)
+                {
+                    <li>@Name(lost.Now) — was on @string.Join(", ", lost.Before.MyServiceOffers.Select(o => o.ServiceName))@(Elsewhere(lost.Now))</li>
+                }
+            </ul>
+        }
+        @if (changes.Arrived.Count > 0)
+        {
+            <h3 class="since-arrived">New on your services</h3>
+            <ul>
+                @foreach (var film in changes.Arrived)
+                {
+                    <li>@Name(film) — on @string.Join(", ", film.MyServiceOffers.Select(o => o.ServiceName))</li>
+                }
+            </ul>
+        }
+        @if (changes.DateMoved.Count > 0)
+        {
+            <h3 class="since-moved">Leaving date changed</h3>
+            <ul>
+                @foreach (var moved in changes.DateMoved)
+                {
+                    <li>@Name(moved.Now) — @Dates.Day(moved.Before) → @moved.Now.ExpiryDisplay</li>
+                }
+            </ul>
+        }
+    </section>
+}
+
 @foreach (var group in _groups)
 {
     var look = Look(group.Key);
@@ -59,7 +110,16 @@
                         }
                         @if (look.ShowMine)
                         {
-                            <td>@Offers(film.MyServiceOffers)</td>
+                            <td>@Offers(film.MyServiceOffers)
+                                @if (film.LastChance)
+                                {
+                                    <span class="badge last-chance">last chance</span>
+                                }
+                                else if (film.StaysOn is { } stays)
+                                {
+                                    <span class="badge stays">stays on @stays</span>
+                                }
+                            </td>
                         }
                         @if (look.ShowOther)
                         {
@@ -91,6 +151,21 @@
 
     [Parameter] public string? CurrentRegion { get; set; }
 
+    /// <summary>The run before this one: what changed since shows above the groups (#50).</summary>
+    [Parameter] public SavedRun? Previous { get; set; }
+
+    private RunChanges? _changes;
+
+    private static string Name(FilmResult film) => film.Film.Year is { } year ? $"{film.Film.Title} ({year})" : film.Film.Title;
+
+    private static string Elsewhere(FilmResult now) => now.Category switch
+    {
+        FilmCategory.LeavingSoonOtherServices or FilmCategory.AvailableOtherServices =>
+            $"; still on {string.Join(", ", now.OtherServiceOffers.Select(o => o.ServiceName))}",
+        FilmCategory.RentOrBuyOnly => "; now only to rent or buy",
+        _ => "",
+    };
+
     private string? ForOthers =>
         CurrentUsername is null || CurrentRegion is null
         || (string.Equals(Run.Username, CurrentUsername, StringComparison.OrdinalIgnoreCase)
@@ -116,6 +191,10 @@
         _groups = _results.GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
         _onMine = _results.Count(r => r.Category is FilmCategory.AvailableMyServices or FilmCategory.LeavingSoonMyServices);
         _leavingSoon = _results.Count(r => r.Category is FilmCategory.LeavingSoonMyServices or FilmCategory.LeavingSoonOtherServices);
+        // The run before, grouped with the same settings but as it was when it ran (#50).
+        _changes = Previous is null ? null : RunChanges.Between(
+            Previous.Group(MyServices ?? Run.MyServices, ExpiringSoonDays ?? Run.ExpiringSoonDays, new FixedTime(Previous.RanAt, Time.LocalTimeZone)),
+            _results);
     }
 
     /// <summary>14 days or fewer is urgent; 30 or fewer is soon.</summary>
