@@ -111,6 +111,18 @@ public class JustWatchClient
         return new FilmLookup(offers, match);
     }
 
+    /// <summary>
+    /// The JustWatch film with exactly this title and year, with its IMDb ID and rating (#86), for a film showing nearby
+    /// that came with no TMDB ID. Only an exact match counts: a near one could be another film's ratings. Null if none.
+    /// </summary>
+    public async Task<TitleMatch?> FindExactAsync(string title, int year, CancellationToken ct = default)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(RequestDelayMs), _time, ct);
+        var edges = await SendSearchRequestAsync(title, new { searchQuery = title }, 10, ct);
+        if (edges is null || ExactMatch(new WatchlistFilm { Title = title, Year = year }, edges) is not { } node) return null;
+        return new TitleMatch(node.Id, node.Content?.Title ?? "", node.Content?.OriginalReleaseYear, node.Content?.ExternalIds?.ImdbId,
+            node.Content?.Scoring?.ImdbScore, node.Content?.Scoring?.ImdbVotes is { } votes ? (int)Math.Round(votes) : null);
+    }
     /// <summary>A film's IMDb rating and votes, found by title and confirmed by its IMDb ID (#58). Null if not found.</summary>
     public async Task<(double? Score, int? Votes)?> ImdbRatingAsync(string title, string imdbId, CancellationToken ct = default)
     {
