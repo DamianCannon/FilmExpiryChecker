@@ -15,3 +15,5 @@
 
 .cinema-status { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem; }
 .showing--no-link { cursor: default; }
+.cinema-group { font-size: 1rem; margin: 1.25rem 0 0.75rem; }
+.cinema-film--watchlist { border-left-color: var(--accent); }
