@@ -138,6 +138,10 @@ public class LetterboxdScraper
     public Task<FilmPage> TryFetchFilmPageByTmdbAsync(int tmdbId, CancellationToken ct = default) =>
         TryFetchPageAsync($"https://letterboxd.com/tmdb/{tmdbId}/", ct);
 
+    /// <summary>A film's page by its IMDb ID: Letterboxd sends <c>/imdb/&lt;id&gt;/</c> on to the film, as it does for TMDB (#86).</summary>
+    public Task<FilmPage> TryFetchFilmPageByImdbAsync(string imdbId, CancellationToken ct = default) =>
+        TryFetchPageAsync($"https://letterboxd.com/imdb/{Uri.EscapeDataString(imdbId)}/", ct);
+
     private async Task<FilmPage> TryFetchPageAsync(string url, CancellationToken ct)
     {
         var page = await FetchAsync(url, ct);
