@@ -18,18 +18,8 @@ public sealed class RefreshServiceSpecs : IDisposable
 
     private static RefreshService Refresh(TestApp app) => app.Services.GetRequiredService<RefreshService>();
 
-    private static async Task WaitFor(Func<bool> condition, string what)
-    {
-        var clock = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (clock.Elapsed > TimeSpan.FromSeconds(15)) throw new TimeoutException($"Timed out waiting for {what}.");
-            await Task.Delay(20);
-        }
-    }
+    private static Task Finished(RefreshService refresh) => Awaits.Finished(refresh);
 
-    private static Task Finished(RefreshService refresh) =>
-        WaitFor(() => refresh.State is not RefreshState.Running, "the refresh to finish");
 
     // ── A refresh ───────────────────────────────────────────────────────────────
 
@@ -169,11 +159,11 @@ public sealed class RefreshServiceSpecs : IDisposable
     [Fact]
     public async Task Closing_the_app_mid_refresh_stops_it_promptly_and_keeps_the_films_done()
     {
-        using var reached = new ManualResetEventSlim();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var network = FakeSites.Create((_, body, ct) =>
         {
             if (!body.Contains("\"Socrates\"")) return null;
-            reached.Set();
+            reached.TrySetResult();
             ct.WaitHandle.WaitOne();       // hang, as a slow request would, until the app gives up on it
             throw new TaskCanceledException();
         });
@@ -181,7 +171,7 @@ public sealed class RefreshServiceSpecs : IDisposable
         var refresh = Refresh(app);
 
         refresh.RequestRefresh();
-        await WaitFor(() => reached.IsSet, "the third film's search");
+        await Awaits.For(reached.Task, "the third film's search");
         var clock = Stopwatch.StartNew();
         await app.DisposeAsync();
 

@@ -51,10 +51,16 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
             return false;
         }
 
+        Interlocked.Increment(ref _runsStarted);
         SetState(new RefreshState.Running(RunStep.ReadingWatchlist, 0, null, _time.GetUtcNow(), State.LastSuccess));
         _requested.Release();
         return true;
     }
+
+    private int _runsStarted;
+
+    /// <summary>How many refreshes have started since the app did: so a spec can tell that no more started (#85).</summary>
+    public int RunsStarted => Volatile.Read(ref _runsStarted);
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {

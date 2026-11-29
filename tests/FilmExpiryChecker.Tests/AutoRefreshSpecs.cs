@@ -77,13 +77,11 @@ public sealed class AutoRefreshSpecs : IDisposable
         return app;
     }
 
-    private static async Task Settle(RefreshService refresh)
-    {
-        var clock = Stopwatch.StartNew();
-        while (refresh.State is RefreshState.Running && clock.Elapsed < TimeSpan.FromSeconds(15))
-            await Task.Delay(20);
-        await Task.Delay(200);   // anything that was going to start has had time to
-    }
+    /// <summary>
+    /// Once any refresh the app started has finished. The check on starting runs as the app starts (it's done when
+    /// <c>app.Services</c> returns), so nothing else starts after: no waiting "long enough" needed (#85).
+    /// </summary>
+    private static Task Settle(RefreshService refresh) => Awaits.Finished(refresh);
 
     [Fact]
     public async Task Starting_the_app_after_todays_refresh_fetches_nothing()
