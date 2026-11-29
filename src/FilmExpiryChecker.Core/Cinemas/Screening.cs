@@ -3,6 +3,7 @@ namespace FilmExpiryChecker.Cinemas;
 /// <summary>One showing of a film at a cinema (#56). Times are local to the cinema, with the offset of that day.</summary>
 /// <param name="Kind">What the cinema calls it: "Film", "Phoenix Classics", "Documentaries"…</param>
 /// <param name="Notes">Anything to know: "Subtitled", "Q&amp;A", "Sold out"…</param>
+/// <param name="TmdbId">The film's TMDB ID and first release date, when the source knows them (#58).</param>
 public sealed record Screening(
     string Cinema,
     string Title,
@@ -12,7 +13,9 @@ public sealed record Screening(
     string Kind = "Film",
     IReadOnlyList<string>? Notes = null,
     int? RunningMinutes = null,
-    string? Director = null)
+    string? Director = null,
+    int? TmdbId = null,
+    DateOnly? Released = null)
 {
     public IReadOnlyList<string> NotesOrNone => Notes ?? [];
 }

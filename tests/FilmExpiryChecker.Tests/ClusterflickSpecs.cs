@@ -37,6 +37,7 @@ public sealed class ClusterflickSpecs : IDisposable
         Assert.Equal(("Picturehouse", 2026, 106, "Anton Corbijn", "Film"), (murder.Cinema, murder.Year, murder.RunningMinutes, murder.Director, murder.Kind));
         Assert.Equal(new DateTimeOffset(2026, 12, 3, 11, 0, 0, TimeSpan.Zero), murder.Start);
         Assert.Equal("https://web.picturehouses.com/order/showtimes/024-83129/seats", murder.BookingUrl);
+        Assert.Equal((1084409, new DateOnly(2026, 10, 23)), (murder.TmdbId, murder.Released));
     }
 
     [Fact]

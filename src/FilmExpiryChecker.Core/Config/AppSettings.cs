@@ -7,6 +7,7 @@ public class AppSettings
     public JustWatchSettings JustWatch { get; set; } = new();
     public CacheSettings Cache { get; set; } = new();
     public OutputSettings Output { get; set; } = new();
+    public CinemaSettings Cinemas { get; set; } = new();
 }
 
 public class LetterboxdSettings
@@ -31,4 +32,11 @@ public class OutputSettings
 {
     public bool Html { get; set; } = true;
     public bool Csv { get; set; } = true;
+}
+
+/// <summary>What In cinemas suggests (#58).</summary>
+public class CinemaSettings
+{
+    /// <summary>A film released fewer than this many months before it's shown is a current release, and left out.</summary>
+    public int CurrentReleaseMonths { get; set; } = 12;
 }
