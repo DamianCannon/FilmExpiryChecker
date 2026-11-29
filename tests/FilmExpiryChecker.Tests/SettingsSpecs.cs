@@ -83,6 +83,7 @@ public sealed class SettingsPageSpecs : IDisposable
 
         _context.Services.AddSingleton(_data);
         _context.Services.AddSingleton(new CurrentSettings(_data));
+        _context.Services.AddSingleton(IdleCinemas.For(_data));
         _context.Services.AddSingleton(new ServiceCatalog(new HttpClient(_network), _data, NullLoggerFactory.Instance));
         _context.Services.AddSingleton(_latest);
         _context.Services.AddSingleton<IRefreshStatus>(_refresh);

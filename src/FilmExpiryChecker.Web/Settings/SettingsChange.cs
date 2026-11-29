@@ -8,6 +8,9 @@ public enum SettingsEffect
     /// <summary>Nothing to do now (e.g. a cache setting, which matters at the next refresh).</summary>
     Nothing,
 
+    /// <summary>Only In cinemas is affected: it sorts its films again with these settings (#77).</summary>
+    UpdateCinemas,
+
     /// <summary>The saved results still apply; regroup them at once, with no fetching.</summary>
     Regroup,
 
@@ -28,6 +31,9 @@ public static class SettingsChange
         if (!before.JustWatch.MyServices.Order().SequenceEqual(after.JustWatch.MyServices.Order())
             || before.JustWatch.ExpiringSoonDays != after.JustWatch.ExpiringSoonDays)
             return SettingsEffect.Regroup;
+
+        if (System.Text.Json.JsonSerializer.Serialize(before.Cinemas) != System.Text.Json.JsonSerializer.Serialize(after.Cinemas))
+            return SettingsEffect.UpdateCinemas;
 
         return SettingsEffect.Nothing;
     }

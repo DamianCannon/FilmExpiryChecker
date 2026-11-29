@@ -1,9 +1,11 @@
 @using FilmExpiryChecker.Letterboxd
 @using FilmExpiryChecker.Storage
+@using FilmExpiryChecker.Web.Cinemas
 @using FilmExpiryChecker.Web.Settings
 @inject DataFolder Data
 @inject CurrentSettings Current
 @inject TimeProvider Time
+@inject CinemaService Cinemas
 
 @* Films seen, for In cinemas (#54): imported from the Letterboxd export, with lately logged ones added from the
    public RSS feed at each refresh. Separate from the settings form: an import takes effect at once. *@
@@ -66,7 +68,8 @@
             }
 
             var added = new SeenFilmStore(Data).ImportExport(films, exportUser ?? username, Time.GetUtcNow());
-            _message = $"Imported {films.Count:N0} films seen ({added:N0} new).";
+            _message = $"Imported {films.Count:N0} films seen ({added:N0} new). In cinemas is being updated.";
+            _ = Cinemas.SeenFilmsChangedAsync();   // sort the films showing again, with these (#77)
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or CsvHelper.CsvHelperException)
         {
