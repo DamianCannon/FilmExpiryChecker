@@ -17,8 +17,9 @@
         Films you log afterwards are added from your public RSS feed at each refresh; import again now and then to
         catch films marked as watched without a diary entry.
     </p>
-    <label class="button" for="seen-export">Import the Letterboxd export…</label>
+    @* The hidden input comes first, so its label (which looks like the button) can show where keyboard focus is. *@
     <InputFile id="seen-export" class="visually-hidden" accept=".zip,.csv" OnChange="Import" />
+    <label class="button seen-import" for="seen-export">Import the Letterboxd export…</label>
     @if (_message is not null)
     {
         <p class="notice @(_error ? "notice--error" : "notice--ok")" role="status">@_message</p>

@@ -1,11 +1,25 @@
+/* The palette, used by every page (#75). Page styles use these rather than their own colours. */
 :root {
     --ink: #1a1a2e;
     --paper: #ffffff;
-    --accent: #e63946;
+    --text: #222;
+    --muted: #555;
     --panel: #f8f9fa;
     --line: #dee2e6;
-    --muted: #555;
-    --text: #222;
+    --table-head: #343a40;
+
+    --accent: #e63946;          /* red: buttons, urgent, last chance */
+    --teal: #2a9d8f;
+    --teal-dark: #1d6b62;
+    --teal-light: #eef6f5;
+    --amber: #f4a261;
+    --amber-dark: #7a4a00;
+    --amber-light: #fff4e0;
+    --red-dark: #8a1c26;
+    --red-light: #fdecee;
+    --blue: #457b9d;
+    --grey: #adb5bd;
+    --grey-dark: #6c757d;
 }
 
 html, body {
@@ -45,9 +59,94 @@ h1:focus {
     white-space: nowrap;
 }
 
+/* A hidden control styled through its label (the seen-films import): the label shows the focus. */
+.visually-hidden:focus-visible + label {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
 
 /* A service in the results, with its kind's icon (built in code, so not in the component's own styles). */
 .offer {
     white-space: nowrap;
 }
 
+/* ── Shared by the pages ───────────────────────────────────────────────────────── */
+
+/* A message across the page: saved, a warning, or an error. */
+.notice {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 1.1rem;
+    margin: 0 0 1.25rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.notice--ok { background: var(--teal-light); color: var(--teal-dark); }
+.notice--warn { background: var(--amber-light); color: var(--amber-dark); }
+.notice--error { background: var(--red-light); color: var(--red-dark); }
+
+/* A line of explanation under a heading or field. */
+.hint {
+    margin: 0.2rem 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+    /* The page's own explanation, under its title. */
+    h1 + .hint {
+        margin: -0.5rem 0 1rem;
+    }
+
+.button {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--paper);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 0.45rem 1.2rem;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+    .button:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+.button--plain {
+    background: none;
+    color: var(--accent);
+}
+
+/* In a table row. */
+.button--small {
+    padding: 0.25rem 0.8rem;
+    font-weight: normal;
+}
+
+/* "(12 films)" beside a heading or label. */
+.count {
+    font-weight: normal;
+    font-size: 0.9em;
+    color: var(--muted);
+}
+
+.urgent {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+/* A sort choice, at the right of its bar. */
+.order {
+    margin-left: auto;
+    font-size: 0.9rem;
+}
+
+    .order select {
+        margin-left: 0.4rem;
+    }
