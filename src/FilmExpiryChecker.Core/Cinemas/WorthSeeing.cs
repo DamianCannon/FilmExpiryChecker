@@ -40,12 +40,15 @@ public static class WorthSeeing
             .ToList();
 
     /// <param name="hasSeen">Whether the owner has seen a film, by title and year.</param>
-    public static WorthSeeingResult Sort(IEnumerable<CinemaFilm> films, Func<string, int?, bool> hasSeen, int currentReleaseMonths)
+    /// <param name="hasSeenTmdb">Whether the owner has seen the film with this TMDB ID, where that's known (#77).</param>
+    public static WorthSeeingResult Sort(IEnumerable<CinemaFilm> films, Func<string, int?, bool> hasSeen, int currentReleaseMonths,
+        Func<int, bool>? hasSeenTmdb = null)
     {
         List<CinemaFilm> worth = [], seen = [], current = [], stage = [], unidentified = [];
         foreach (var film in films)
         {
             if (film.Kind == "Stage") stage.Add(film);
+            else if (film.TmdbId is { } id && hasSeenTmdb?.Invoke(id) == true) seen.Add(film);
             else if (film.Year is null) unidentified.Add(film);
             else if (Seen(film, hasSeen)) seen.Add(film);
             else if (IsCurrent(film, currentReleaseMonths)) current.Add(film);

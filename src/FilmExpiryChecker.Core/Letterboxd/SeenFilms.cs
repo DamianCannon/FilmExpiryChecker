@@ -16,6 +16,20 @@ public sealed record SeenFilm(string Title, int? Year, string? Slug = null, int?
     public string Key => $"{Titles.Normalise(Title)}|{Year}";
 }
 
+/// <summary>
+/// The films seen, ready to check against (#77): by TMDB ID where both sides know it (the RSS feed and Clusterflick
+/// do), which catches a film the cinema calls something else, and otherwise by title and year.
+/// </summary>
+public sealed class SeenList(IEnumerable<SeenFilm> films)
+{
+    private readonly HashSet<string> _keys = films.Select(f => f.Key).ToHashSet();
+    private readonly HashSet<int> _tmdb = films.Where(f => f.TmdbId is not null).Select(f => f.TmdbId!.Value).ToHashSet();
+
+    public bool Has(string title, int? year) => _keys.Contains(new SeenFilm(title, year).Key);
+
+    public bool HasTmdb(int tmdbId) => _tmdb.Contains(tmdbId);
+}
+
 /// <summary>Reads films seen from the public RSS feed: the latest diary entries, with list entries skipped.</summary>
 public static class LetterboxdFeed
 {
@@ -124,6 +138,9 @@ public sealed class SeenFilmStore(DataFolder data)
 
     /// <summary>Whether a film with this title and year has been seen (titles compared as <see cref="Titles"/> does).</summary>
     public bool HasSeen(string title, int? year) => Load().Films.Any(f => f.Key == new SeenFilm(title, year).Key);
+
+    /// <summary>The films seen as they are now, read once, for checking many films against.</summary>
+    public SeenList Snapshot() => new(Load().Films);
 
     /// <summary>Adds films from the export. Returns how many were new.</summary>
     public int ImportExport(IEnumerable<SeenFilm> films, string username, DateTimeOffset now) =>

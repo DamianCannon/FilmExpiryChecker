@@ -1,14 +1,18 @@
 using System.IO.Compression;
 using System.Text;
 using Bunit;
+using FilmExpiryChecker.Cinemas;
 using FilmExpiryChecker.Config;
 using FilmExpiryChecker.Letterboxd;
 using FilmExpiryChecker.Running;
 using FilmExpiryChecker.Storage;
 using FilmExpiryChecker.Web.Components.Pages;
+using FilmExpiryChecker.Web.Cinemas;
+using FilmExpiryChecker.Web.Refresh;
 using FilmExpiryChecker.Web.Settings;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FilmExpiryChecker.Tests;
 
@@ -179,7 +183,7 @@ public sealed class SeenFilmsSpecs : IDisposable
 
     // ── In Settings ─────────────────────────────────────────────────────────────
 
-    private IRenderedComponent<SeenFilmsImport> Section(string settingsUser = "example-user")
+    private IRenderedComponent<SeenFilmsImport> Section(string settingsUser = "example-user", CinemaService? cinemas = null)
     {
         var data = Data;
         var settings = SettingsStore.Load(data.SettingsFile);
@@ -187,6 +191,7 @@ public sealed class SeenFilmsSpecs : IDisposable
         SettingsStore.Save(data.SettingsFile, settings);
         _context.Services.AddSingleton(data);
         _context.Services.AddSingleton(new CurrentSettings(data));
+        _context.Services.AddSingleton(cinemas ?? IdleCinemas.For(data));
         _context.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
         return _context.Render<SeenFilmsImport>();
     }
@@ -199,7 +204,7 @@ public sealed class SeenFilmsSpecs : IDisposable
 
         section.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(ExportZip().ToArray(), "letterboxd-export.zip"));
 
-        Assert.Equal("Imported 3 films seen (3 new).", section.Find(".notice").TextContent);
+        Assert.Equal("Imported 3 films seen (3 new). In cinemas is being updated.", section.Find(".notice").TextContent);
         Assert.Equal("3 films known (export imported 29 Nov 2026).", section.Find(".seen-summary").TextContent);
     }
 
@@ -212,5 +217,26 @@ public sealed class SeenFilmsSpecs : IDisposable
 
         Assert.Contains("That export is a-friend's", section.Find(".notice--error").TextContent);
         Assert.Empty(new SeenFilmStore(new DataFolder(_temp.Path)).Films);
+    }
+
+    [Fact]
+    public async Task Importing_in_Settings_has_In_cinemas_sort_its_films_again_with_them()
+    {
+        var reads = 0;
+        var data = Data;
+        var cinemas = new CinemaService((_, _) =>
+            {
+                reads++;
+                return Task.FromResult(new CinemaSuggestionsResult(new WorthSeeingResult([], [], [], [], []), []));
+            },
+            new CurrentSettings(data), new LatestResults(data), new FixedClock(Now), NullLogger<CinemaService>.Instance);
+        await cinemas.ReadAsync();
+        var section = Section(cinemas: cinemas);
+
+        var reread = CinemaReads.Next(cinemas);
+        section.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(ExportZip().ToArray(), "letterboxd-export.zip"));
+        await reread;
+
+        Assert.Equal(2, reads);
     }
 }
