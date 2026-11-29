@@ -11,5 +11,5 @@
 .showing:hover { background: var(--teal-light); }
 .cinema-rest { margin-top: 1.5rem; color: var(--muted); }
 .credit { margin-top: 2rem; font-size: 0.8rem; color: var(--muted); }
-.showing--clash { color: var(--grey); border-style: dashed; cursor: default; }
+.showing--clash { color: var(--muted); background: var(--panel); border-style: dashed; cursor: default; }
 

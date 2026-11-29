@@ -15,17 +15,17 @@
 
 /* Refreshing: an amber band, so a refresh under way is hard to miss. */
 .status--running {
-    background: #fff4e0;
-    border-top-color: #f4a261;
+    background: var(--amber-light);
+    border-top-color: var(--amber);
     color: var(--text);
     font-weight: 600;
 }
 
 /* Failed: a red band. */
 .status--failed {
-    background: #fdecee;
+    background: var(--red-light);
     border-top-color: var(--accent);
-    color: #8a1c26;
+    color: var(--red-dark);
     font-weight: 600;
 }
 
