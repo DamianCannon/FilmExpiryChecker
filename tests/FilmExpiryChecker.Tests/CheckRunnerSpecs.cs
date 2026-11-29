@@ -325,6 +325,23 @@ public sealed class CheckRunnerSpecs : IDisposable
     }
 
     [Fact]
+    public async Task A_refresh_cancelled_while_reading_ratings_keeps_the_pages_read_so_far()
+    {
+        // Each page already read for its IMDb ID (it has none), but no average read yet: all 40 are due for ratings.
+        JsonFile.Save(Data.FilmPageCacheFile, Enumerable.Range(1, 40).ToDictionary(i => $"made-up-film-{i}", _ => new FilmPageEntry(null)));
+        var progress = new RecordedProgress<RunProgress>(p =>
+        {
+            if (p.Step == RunStep.ReadingRatings && p.Done == 10) _cancel.Cancel();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new CheckRunner(new HttpClient(SitesWithLongWatchlist(40)), Data, time: InstantWaits.Instance).RunAsync(Settings(), progress, _cancel.Token));
+
+        var pages = new FilmPageCache(Data);
+        Assert.True(Enumerable.Range(1, 40).Count(i => pages.Rating($"made-up-film-{i}") is not null) >= 10, "the pages read before stopping weren't kept");
+    }
+
+    [Fact]
     public async Task The_cache_is_saved_every_25_films_during_a_run()
     {
         var savedPartWay = -1;

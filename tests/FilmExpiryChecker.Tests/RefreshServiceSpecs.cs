@@ -154,6 +154,32 @@ public sealed class RefreshServiceSpecs : IDisposable
         Assert.Contains("Sequence contains no elements", File.ReadAllText(Directory.GetFiles(app.Data.LogsFolder).Single()));
     }
 
+    [Fact]
+    public async Task A_refresh_with_no_username_fails_as_something_to_put_right_in_Settings()
+    {
+        using var app = new TestApp(FakeSites.Create(), _data.Path);   // no username set
+        var refresh = Refresh(app);
+
+        refresh.RequestRefresh();
+        await Finished(refresh);
+
+        var failed = Assert.IsType<RefreshState.Failed>(refresh.State);
+        Assert.True(failed.FixInSettings);
+    }
+
+    [Fact]
+    public async Task A_refresh_that_cant_reach_Letterboxd_fails_as_something_to_try_again()
+    {
+        using var app = App(new FakeHttp(_ => throw new HttpRequestException("No route to host.")));
+        var refresh = Refresh(app);
+
+        refresh.RequestRefresh();
+        await Finished(refresh);
+
+        var failed = Assert.IsType<RefreshState.Failed>(refresh.State);
+        Assert.False(failed.FixInSettings);
+    }
+
     // ── Closing the app ─────────────────────────────────────────────────────────
 
     [Fact]

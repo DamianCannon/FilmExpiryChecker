@@ -156,10 +156,22 @@ public class StatusTextSpecs
     [Fact]
     public void A_failure_that_needs_a_setting_points_to_settings_instead_of_retry()
     {
-        var line = StatusText.For(new RefreshState.Failed("No Letterboxd username is set yet. Add yours in Settings.", Now, null), null, false, Now, Sydneyish);
+        var line = StatusText.For(new RefreshState.Failed("No Letterboxd username is set yet. Add yours in Settings.", Now, null, FixInSettings: true), null, false, Now, Sydneyish);
 
         Assert.True(line.PointToSettings);
         Assert.False(line.OfferRetry);
+    }
+
+    [Fact]
+    public void Whether_to_point_to_settings_comes_from_the_failure_not_its_wording()
+    {
+        // Reworded without "Settings": still a settings problem (#84).
+        var reworded = StatusText.For(new RefreshState.Failed("No Letterboxd username yet.", Now, null, FixInSettings: true), null, false, Now, Sydneyish);
+        // Mentions Settings, but trying again is the fix.
+        var mentions = StatusText.For(new RefreshState.Failed("Letterboxd is down. Your Settings are fine; try again later.", Now, null), null, false, Now, Sydneyish);
+
+        Assert.Equal((true, false), (reworded.PointToSettings, reworded.OfferRetry));
+        Assert.Equal((false, true), (mentions.PointToSettings, mentions.OfferRetry));
     }
 
     // ── Never run ───────────────────────────────────────────────────────────────
