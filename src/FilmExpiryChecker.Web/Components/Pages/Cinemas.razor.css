@@ -17,3 +17,4 @@
 .showing--no-link { cursor: default; }
 .cinema-group { font-size: 1rem; margin: 1.25rem 0 0.75rem; }
 .cinema-film--watchlist { border-left-color: var(--accent); }
+.add-to-calendar { font-size: 0.8rem; margin-right: 1rem; color: var(--muted); }
