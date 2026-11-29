@@ -113,6 +113,13 @@
         <label class="inline"><input type="checkbox" @bind="_edit.Output.Csv" /> CSV</label>
     </fieldset>
 
+    <fieldset>
+        <legend>In cinemas</legend>
+        <label for="current">Leave out films released within the last</label>
+        <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" /> months</span>
+        <p class="hint">So that In cinemas suggests older films showing again, not this year's releases. Films you've seen are always left out.</p>
+    </fieldset>
+
     <div class="actions">
         <button type="submit" class="button" disabled="@(_saving || !RendererInfo.IsInteractive)">@(_saving ? "Checking…" : "Save")</button>
         <button type="button" class="button button--plain" disabled="@(!Dirty)" @onclick="Cancel">Cancel</button>

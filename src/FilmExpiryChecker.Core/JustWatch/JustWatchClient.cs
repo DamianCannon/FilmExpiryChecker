@@ -111,6 +111,16 @@ public class JustWatchClient
         return new FilmLookup(offers, match);
     }
 
+    /// <summary>A film's IMDb rating and votes, found by title and confirmed by its IMDb ID (#58). Null if not found.</summary>
+    public async Task<(double? Score, int? Votes)?> ImdbRatingAsync(string title, string imdbId, CancellationToken ct = default)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(RequestDelayMs), _time, ct);
+        var edges = await SendSearchRequestAsync(title, new { searchQuery = title }, 10, ct);
+        var node = edges?.Select(e => e.Node).OfType<TitleDetail>().FirstOrDefault(n => n.Content?.ExternalIds?.ImdbId == imdbId);
+        if (node?.Content?.Scoring is not { } scoring) return null;
+        return (scoring.ImdbScore, scoring.ImdbVotes is { } votes ? (int)Math.Round(votes) : null);
+    }
+
     private static readonly string TitleOffersQuery = """
         query GetTitleOffers(
             $country: Country!

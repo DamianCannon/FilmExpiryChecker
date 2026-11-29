@@ -131,9 +131,16 @@ public class LetterboxdScraper
     /// What the app reads from a film's Letterboxd page: its IMDb ID and its average rating (#52). The average is
     /// in the page's JSON-LD; Letterboxd leaves it out for a film with too few ratings, so it can be null.
     /// </summary>
-    public async Task<FilmPage> TryFetchFilmPageAsync(string slug, CancellationToken ct = default)
+    public Task<FilmPage> TryFetchFilmPageAsync(string slug, CancellationToken ct = default) =>
+        TryFetchPageAsync($"https://letterboxd.com/film/{slug}/", ct);
+
+    /// <summary>A film's page by its TMDB ID: Letterboxd sends <c>/tmdb/&lt;id&gt;/</c> on to the film (#58).</summary>
+    public Task<FilmPage> TryFetchFilmPageByTmdbAsync(int tmdbId, CancellationToken ct = default) =>
+        TryFetchPageAsync($"https://letterboxd.com/tmdb/{tmdbId}/", ct);
+
+    private async Task<FilmPage> TryFetchPageAsync(string url, CancellationToken ct)
     {
-        var page = await FetchAsync($"https://letterboxd.com/film/{slug}/", ct);
+        var page = await FetchAsync(url, ct);
         if (page.Outcome == Fetched.Failed) return new FilmPage(false, null, null, null);
         return page.Html is null ? new FilmPage(true, null, null, null) : FilmPage.Read(page.Html);
     }

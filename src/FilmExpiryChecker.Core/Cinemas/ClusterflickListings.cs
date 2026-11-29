@@ -52,7 +52,9 @@ public sealed class ClusterflickListings(HttpClient http, string cinema, string 
             var listed = Text(film, "title");
             var tmdb = film.TryGetProperty("themoviedb", out var t) && t.ValueKind == JsonValueKind.Object ? t : (JsonElement?)null;
             var title = tmdb is { } m && Text(m, "title") is { Length: > 0 } clean ? clean : listed;
-            int? year = tmdb is { } r && DateOnly.TryParse(Text(r, "releaseDate"), CultureInfo.InvariantCulture, out var released) ? released.Year : null;
+            DateOnly? released = tmdb is { } r && DateOnly.TryParse(Text(r, "releaseDate"), CultureInfo.InvariantCulture, out var date) ? date : null;
+            int? year = released?.Year;
+            int? tmdbId = tmdb is { } i && i.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : null;
             var overview = film.TryGetProperty("overview", out var o) && o.ValueKind == JsonValueKind.Object ? o : (JsonElement?)null;
             int? minutes = overview is { } ov && ov.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? (int)(d.GetInt64() / 60000) : null;
             var director = overview is { } od && od.TryGetProperty("directors", out var ds) && ds.ValueKind == JsonValueKind.Array && ds.GetArrayLength() > 0
@@ -64,7 +66,7 @@ public sealed class ClusterflickListings(HttpClient http, string cinema, string 
                 var start = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(p.GetProperty("time").GetInt64()), LondonTime.Zone);
                 if (start < from || start >= until) continue;
                 screenings.Add(new Screening(cinema, title, year, start, Text(p, "bookingUrl") is { Length: > 0 } book ? book : null,
-                    kind, NotesOf(p), minutes, director));
+                    kind, NotesOf(p), minutes, director, tmdbId, released));
             }
         }
         return screenings.OrderBy(s => s.Start).ToList();
