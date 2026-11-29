@@ -1,18 +1,19 @@
-/* The palette, used by every page (#75). Page styles use these rather than their own colours. */
+/* The palette, used by every page (#75), the same as FilmExpiryChecker.Reporting.Palette, which the HTML report writes
+   (#76; a spec keeps the two the same). Each text colour has at least 4.5:1 contrast with what it sits on. */
 :root {
     --ink: #1a1a2e;
     --paper: #ffffff;
-    --text: #222;
-    --muted: #555;
+    --text: #222222;
+    --muted: #555555;
     --panel: #f8f9fa;
     --line: #dee2e6;
     --table-head: #343a40;
-
-    --accent: #e63946;          /* red: buttons, urgent, last chance */
-    --teal: #2a9d8f;
+    --accent: #d62839;
+    --teal: #238276;
     --teal-dark: #1d6b62;
     --teal-light: #eef6f5;
     --amber: #f4a261;
+    --amber-text: #b45309;
     --amber-dark: #7a4a00;
     --amber-light: #fff4e0;
     --red-dark: #8a1c26;
@@ -21,7 +22,6 @@
     --grey: #adb5bd;
     --grey-dark: #6c757d;
 }
-
 html, body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
