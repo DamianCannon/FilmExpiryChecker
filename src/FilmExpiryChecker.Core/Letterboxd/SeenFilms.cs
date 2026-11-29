@@ -102,7 +102,7 @@ public static class LetterboxdExport
 /// Every film the owner has seen, merged from the export and the RSS feed, kept in the data folder (#54). A film
 /// is never dropped because a later source doesn't have it; a different Letterboxd user starts a new list.
 /// </summary>
-public sealed class SeenFilmStore(DataFolder data)
+public sealed class SeenFilmStore(DataFolder data, Microsoft.Extensions.Logging.ILogger? log = null)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
@@ -116,19 +116,7 @@ public sealed class SeenFilmStore(DataFolder data)
 
     private string Path => data.SeenFilmsFile;
 
-    private Saved Load()
-    {
-        SafeFile.DiscardLeftover(Path);
-        if (!File.Exists(Path)) return new Saved();
-        try
-        {
-            return JsonSerializer.Deserialize<Saved>(File.ReadAllText(Path), Json) ?? new Saved();
-        }
-        catch (JsonException)
-        {
-            return new Saved();
-        }
-    }
+    private Saved Load() => JsonFile.Load(Path, () => new Saved(), log, Json);
 
     public IReadOnlyList<SeenFilm> Films => Load().Films;
 
@@ -136,10 +124,14 @@ public sealed class SeenFilmStore(DataFolder data)
 
     public DateTimeOffset? FeedReadAt => Load().FeedReadAt;
 
-    /// <summary>Whether a film with this title and year has been seen (titles compared as <see cref="Titles"/> does).</summary>
-    public bool HasSeen(string title, int? year) => Load().Films.Any(f => f.Key == new SeenFilm(title, year).Key);
+    /// <summary>How many films are known and when the export was last imported, from one read (#83).</summary>
+    public (int Count, DateTimeOffset? ExportImportedAt) Summary()
+    {
+        var saved = Load();
+        return (saved.Films.Count, saved.ExportImportedAt);
+    }
 
-    /// <summary>The films seen as they are now, read once, for checking many films against.</summary>
+    /// <summary>The films seen as they are now, read once, for checking many films against (#77, #83).</summary>
     public SeenList Snapshot() => new(Load().Films);
 
     /// <summary>Adds films from the export. Returns how many were new.</summary>
@@ -172,7 +164,7 @@ public sealed class SeenFilmStore(DataFolder data)
         }
         saved.Films = byKey.Values.OrderBy(f => f.Title, StringComparer.OrdinalIgnoreCase).ToList();
         stamp(saved, now);
-        SafeFile.WriteAllText(Path, JsonSerializer.Serialize(saved, Json));
+        JsonFile.Save(Path, saved, Json);
         return added;
     }
 }

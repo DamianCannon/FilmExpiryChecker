@@ -25,7 +25,7 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
     public async Task<CinemaSuggestionsResult> ReadAsync(AppSettings settings, CancellationToken ct = default)
     {
         var week = await new CinemaListings(cinemas ?? CinemaListings.Nearby(http), data, _time, loggers?.CreateLogger<CinemaListings>()).ReadAsync(ct);
-        var seen = new SeenFilmStore(data).Snapshot();
+        var seen = new SeenFilmStore(data, loggers?.CreateLogger<SeenFilmStore>()).Snapshot();
         var months = settings.Cinemas.CurrentReleaseMonths;
 
         // First without details: only the films that could be suggested are worth looking up.
@@ -36,7 +36,8 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
         var candidates = first.Worth.Concat(first.WatchlistOrNone).Select(f => f with { WatchlistId = null }).ToHashSet();
         var justWatch = new JustWatchClient(http, settings.JustWatch.Region,
             new JustWatchCache(data.JustWatchCacheFile, settings.Cache.ExpiryDays, time: _time, region: settings.JustWatch.Region), time: _time);
-        var lookup = new FilmDetailsLookup(new LetterboxdScraper(http, settings.Letterboxd.Username, time: _time), justWatch, data, _time);
+        var lookup = new FilmDetailsLookup(new LetterboxdScraper(http, settings.Letterboxd.Username, time: _time), justWatch, data, _time,
+            loggers?.CreateLogger<FilmDetailsLookup>());
         var detailed = await lookup.AddDetailsAsync(films.Where(candidates.Contains), ct);
 
         // Again with Letterboxd's own names, which the list of films seen uses.

@@ -9,7 +9,8 @@ namespace FilmExpiryChecker.Cinemas;
 /// Looks films up on Letterboxd (by TMDB ID: name, page, average, IMDb ID) and JustWatch (IMDb rating), kept for 30
 /// days by TMDB ID, or by title and year for a film without one (#58, #86). A limited number are looked up at a time, politely; the rest follow next time.
 /// </summary>
-public sealed class FilmDetailsLookup(LetterboxdScraper letterboxd, JustWatchClient justWatch, DataFolder data, TimeProvider? time = null)
+public sealed class FilmDetailsLookup(LetterboxdScraper letterboxd, JustWatchClient justWatch, DataFolder data, TimeProvider? time = null,
+    Microsoft.Extensions.Logging.ILogger? log = null)
 {
     public static readonly TimeSpan KeptFor = TimeSpan.FromDays(30);
     public const int MaxPerRead = 40;
@@ -44,7 +45,7 @@ public sealed class FilmDetailsLookup(LetterboxdScraper letterboxd, JustWatchCli
             kept[key] = new Kept(now, details);
             result.Add(With(film, details));
         }
-        if (lookedUp > 0) SafeFile.WriteAllText(Path, JsonSerializer.Serialize(kept));
+        if (lookedUp > 0) JsonFile.Save(Path, kept);
         return result;
     }
 
@@ -79,11 +80,5 @@ public sealed class FilmDetailsLookup(LetterboxdScraper letterboxd, JustWatchCli
         return new FilmDetails(page.Name, page.Slug, page.Rating, page.Ratings, imdbId, match.ImdbScore, match.ImdbVotes);
     }
 
-    private Dictionary<string, Kept> Load()
-    {
-        SafeFile.DiscardLeftover(Path);
-        if (!File.Exists(Path)) return new();
-        try { return JsonSerializer.Deserialize<Dictionary<string, Kept>>(File.ReadAllText(Path)) ?? new(); }
-        catch (JsonException) { return new(); }
-    }
+    private Dictionary<string, Kept> Load() => JsonFile.Load(Path, () => new Dictionary<string, Kept>(), log);
 }

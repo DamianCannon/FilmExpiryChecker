@@ -257,9 +257,8 @@ public sealed class CheckRunnerSpecs : IDisposable
         foreach (var id in FilmIds.Where(id => id != "1284043"))
             cache.Set(id, new List<Offer>());
         cache.Save();
-        var imdb = new ImdbIdCache(Data.ImdbCacheFile);
-        imdb.Set("its-never-over-jeff-buckley", null);
-        imdb.Save();
+        // Its page was read before and has no IMDb ID (its average not read yet).
+        JsonFile.Save(Data.FilmPageCacheFile, new Dictionary<string, FilmPageEntry> { ["its-never-over-jeff-buckley"] = new(null) });
 
         var progress = new RecordedProgress<RunProgress>();
         var http = Sites((request, body) =>
@@ -311,6 +310,19 @@ public sealed class CheckRunnerSpecs : IDisposable
 
     private int FilmsInSavedCache() =>
         Enumerable.Range(1001, 40).Count(id => new JustWatchCache(Data.JustWatchCacheFile, 7).TryGet(id.ToString(), out _));
+
+    [Fact]
+    public async Task A_refresh_reading_150_film_pages_saves_the_film_page_cache_once()
+    {
+        var log = new LogLines();
+
+        var result = await new CheckRunner(new HttpClient(SitesWithLongWatchlist(150)), Data, log, InstantWaits.Instance).RunAsync(Settings());
+
+        var pages = new FilmPageCache(Data);
+        Assert.Equal(150, result.Films.Count);
+        Assert.Equal(150, Enumerable.Range(1, 150).Count(i => pages.TryGetImdbId($"made-up-film-{i}", out _)));   // all 150 read
+        Assert.Equal(1, log.Count(Microsoft.Extensions.Logging.LogLevel.Debug, "Letterboxd film pages"));       // and saved once (#83)
+    }
 
     [Fact]
     public async Task The_cache_is_saved_every_25_films_during_a_run()
@@ -476,10 +488,10 @@ public sealed class CheckRunnerSpecs : IDisposable
             : null);
 
         await new CheckRunner(new HttpClient(Http()), Data, time: InstantWaits.Instance).RunAsync(Settings());
-        var afterFailure = new ImdbIdCache(Data.ImdbCacheFile);
+        var afterFailure = new FilmPageCache(Data);
 
-        Assert.False(afterFailure.TryGet("kisapmata", out _), "a failed fetch was cached as 'no IMDb ID'");
-        Assert.True(afterFailure.TryGet("its-never-over-jeff-buckley", out var none) && none is null, "a page that loaded wasn't cached");
+        Assert.False(afterFailure.TryGetImdbId("kisapmata", out _), "a failed fetch was cached as 'no IMDb ID'");
+        Assert.True(afterFailure.TryGetImdbId("its-never-over-jeff-buckley", out var none) && none is null, "a page that loaded wasn't cached");
     }
 
     // ── No console in Core ──────────────────────────────────────────────────────
