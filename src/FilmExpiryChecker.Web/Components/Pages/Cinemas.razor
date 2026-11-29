@@ -18,6 +18,18 @@
 
 @if (Service.Latest is { } latest)
 {
+    <div class="cinema-status">
+        <span class="read-at">Listings read @ReadWhen(Service.ReadAt)</span>
+        <button type="button" class="button button--plain button--small read-again" disabled="@(Service.Reading || !RendererInfo.IsInteractive)" @onclick="ReadAgain">
+            @(Service.Reading ? "Reading…" : "Read again")
+        </button>
+    </div>
+    @if (Service.Failure is not null)
+    {
+        <p class="notice notice--warn cinema-stale" role="alert">
+            The listings couldn't be read again just now, so these are the ones read @ReadWhen(Service.ReadAt).
+        </p>
+    }
     @foreach (var problem in latest.Problems)
     {
         <p class="notice notice--warn cinema-problem" role="note">@problem.Reason</p>
@@ -78,9 +90,16 @@
                             }
                             else
                             {
-                                <a class="showing" href="@(s.BookingUrl ?? "#")" target="_blank" rel="noopener" title="Book at @s.Cinema">
-                                    @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema@(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")
-                                </a>
+                                var label = $"{s.Start.ToString("HH:mm", CultureInfo.InvariantCulture)} {s.Cinema}{(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")}";
+                                @if (s.BookingUrl is { } book)
+                                {
+                                    <a class="showing" href="@book" target="_blank" rel="noopener" title="Book at @s.Cinema">@label</a>
+                                }
+                                else
+                                {
+                                    @* No booking link: plain text, not a link to nowhere (#78). *@
+                                    <span class="showing showing--no-link" title="Book on @(s.Cinema)'s website">@label</span>
+                                }
                             }
                         }
                     </li>
@@ -108,13 +127,18 @@
         }
     </section>
 }
-else if (Service.Failure is { } failure)
+else if (Service.Failure is { } failure && !Service.Reading)
 {
-    <p class="notice notice--error" role="alert">@failure</p>
+    <p class="notice notice--error" role="alert">
+        @failure
+        <button type="button" class="button button--small read-again" disabled="@(!RendererInfo.IsInteractive)" @onclick="ReadAgain">Read again</button>
+    </p>
 }
 else
 {
-    <p class="cinema-reading">Reading the cinemas' listings…</p>
+    <p class="cinema-reading" role="status">
+        Reading the cinemas' listings… The first time can take a minute, while each film's ratings are looked up.
+    </p>
 }
 
 <p class="credit">@ClusterflickListings.Credit</p>
@@ -163,6 +187,21 @@ else
             .Where(x => x is not null));
 
     private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
+
+    private Task ReadAgain() => Service.ReadAsync(force: true);
+
+    /// <summary>"today at 14:05", "yesterday at 21:30" or "on 27 Nov at 09:00", in the PC's time zone.</summary>
+    private string ReadWhen(DateTimeOffset? at)
+    {
+        if (at is null) return "";
+        var local = TimeZoneInfo.ConvertTime(at.Value, Time.LocalTimeZone);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone).DateTime);
+        var day = DateOnly.FromDateTime(local.DateTime);
+        var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return day == today ? $"today at {time}"
+            : day == today.AddDays(-1) ? $"yesterday at {time}"
+            : $"on {local.ToString("d MMM", CultureInfo.InvariantCulture)} at {time}";
+    }
 
     public void Dispose()
     {

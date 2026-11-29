@@ -13,3 +13,5 @@
 .credit { margin-top: 2rem; font-size: 0.8rem; color: var(--muted); }
 .showing--clash { color: var(--muted); background: var(--panel); border-style: dashed; cursor: default; }
 
+.cinema-status { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem; }
+.showing--no-link { cursor: default; }
