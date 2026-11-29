@@ -1,0 +1,158 @@
+@page "/cinemas"
+@using System.Globalization
+@using FilmExpiryChecker.Cinemas
+@using FilmExpiryChecker.Web.Cinemas
+@using FilmExpiryChecker.Web.Settings
+@implements IDisposable
+@inject CinemaService Service
+@inject CurrentSettings Current
+@inject TimeProvider Time
+
+<PageTitle>Film Expiry Checker — In cinemas</PageTitle>
+
+<h1>In cinemas</h1>
+<p class="hint">
+    Older films you haven't seen, showing in the next two weeks at the Phoenix, ArtHouse, Picturehouse, Everyman and Vue,
+    at times that suit (@When). Change the times in <a href="settings">Settings</a>.
+</p>
+
+@if (Service.Latest is { } latest)
+{
+    @foreach (var problem in latest.Problems)
+    {
+        <p class="notice notice--warn cinema-problem" role="note">@problem.Reason</p>
+    }
+
+    <div class="cinema-bar">
+        <span class="cinema-count">@Films(_plan.Count) to suggest</span>
+        <label class="order">Order
+            <select @bind="_order" @bind:after="Plan">
+                <option value="@CinemaOrder.Rating">Best rated first</option>
+                <option value="@CinemaOrder.Soonest">Soonest first</option>
+            </select>
+        </label>
+    </div>
+
+    @if (_plan.Count == 0)
+    {
+        <p class="cinema-none">Nothing to suggest at times that suit in the next two weeks.</p>
+    }
+    @foreach (var planned in _plan)
+    {
+        var film = planned.Film;
+        <section class="cinema-film" @key="film.TmdbId?.ToString() ?? film.Title">
+            <h2>
+                @if (film.Details?.Slug is { } slug)
+                {
+                    <a href="https://letterboxd.com/film/@slug/" target="_blank" rel="noopener">@film.Title</a>
+                }
+                else
+                {
+                    @film.Title
+                }
+                <span class="film-facts">@Facts(film)</span>
+            </h2>
+            <p class="ratings">
+                @if (film.Details?.LetterboxdRating is { } lb)
+                {
+                    <span class="rating-letterboxd" title="Letterboxd average out of 5">Letterboxd @lb.ToString("0.0", CultureInfo.InvariantCulture)</span>
+                }
+                @if (film.Details?.ImdbId is { } imdb)
+                {
+                    <a class="rating-imdb" href="https://www.imdb.com/title/@imdb/" target="_blank" rel="noopener" title="IMDb rating out of 10">IMDb @(film.Details.ImdbScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "")</a>
+                }
+            </p>
+            <ul class="showings">
+                @foreach (var (day, showings) in planned.Days)
+                {
+                    <li>
+                        <span class="day">@day.ToString("ddd d MMM", CultureInfo.InvariantCulture)</span>
+                        @foreach (var s in showings)
+                        {
+                            <a class="showing" href="@(s.BookingUrl ?? "#")" target="_blank" rel="noopener" title="Book at @s.Cinema">
+                                @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema@(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")
+                            </a>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="cinema-rest">
+        <p>
+            Also showing: @Films(latest.Films.Seen.Count) you've seen, @Films(latest.Films.Current.Count) released in the last
+            @Current.Load().Cinemas.CurrentReleaseMonths months, @latest.Films.Stage.Count recorded stage shows.
+        </p>
+        @if (latest.Films.Unidentified.Count > 0)
+        {
+            <details class="unidentified">
+                <summary>Couldn't identify (@latest.Films.Unidentified.Count)</summary>
+                <ul>
+                    @foreach (var film in latest.Films.Unidentified)
+                    {
+                        <li>@film.Title: @string.Join(", ", film.Screenings.Select(s => s.Cinema).Distinct())</li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+}
+else if (Service.Failure is { } failure)
+{
+    <p class="notice notice--error" role="alert">@failure</p>
+}
+else
+{
+    <p class="cinema-reading">Reading the cinemas' listings…</p>
+}
+
+<p class="credit">@ClusterflickListings.Credit</p>
+
+@code {
+    private CinemaOrder _order = CinemaOrder.Rating;
+    private IReadOnlyList<PlannedFilm> _plan = [];
+
+    protected override void OnInitialized()
+    {
+        Plan();
+        Service.Changed += OnChanged;
+        Current.Changed += OnChanged;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && RendererInfo.IsInteractive) _ = Service.ReadAsync();
+    }
+
+    private void Plan() =>
+        _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, Current.Load().Cinemas, _order) : [];
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Plan();
+        StateHasChanged();
+    });
+
+    private string When
+    {
+        get
+        {
+            var c = Current.Load().Cinemas;
+            string From(string t) => t is "00:00" or "" ? "any time" : $"from {t}";
+            return $"weekdays {From(c.WeekdaysFrom)}, weekends {From(c.WeekendsFrom)}";
+        }
+    }
+
+    private static string Facts(CinemaFilm film) =>
+        string.Join(" · ", new[] { film.Year?.ToString(CultureInfo.InvariantCulture), film.Screenings[0].RunningMinutes is { } m ? $"{m} min" : null }
+            .Where(x => x is not null));
+
+    private static string Films(int n) => n == 1 ? "1 film" : $"{n} films";
+
+    public void Dispose()
+    {
+        Service.Changed -= OnChanged;
+        Current.Changed -= OnChanged;
+    }
+}

@@ -39,4 +39,9 @@ public class CinemaSettings
 {
     /// <summary>A film released fewer than this many months before it's shown is a current release, and left out.</summary>
     public int CurrentReleaseMonths { get; set; } = 12;
+
+    /// <summary>The earliest start that suits on a weekday, and at a weekend, as "HH:mm" (#59): "00:00" is any time.</summary>
+    public string WeekdaysFrom { get; set; } = "19:00";
+
+    public string WeekendsFrom { get; set; } = "00:00";
 }

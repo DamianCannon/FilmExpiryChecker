@@ -118,6 +118,13 @@
         <label for="current">Leave out films released within the last</label>
         <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" /> months</span>
         <p class="hint">So that In cinemas suggests older films showing again, not this year's releases. Films you've seen are always left out.</p>
+
+        <label for="weekdays">On weekdays, showings starting from</label>
+        <input id="weekdays" type="time" value="@_edit.Cinemas.WeekdaysFrom" @onchange="SetWeekdaysFrom" />
+
+        <label for="weekends">At weekends, showings starting from</label>
+        <input id="weekends" type="time" value="@_edit.Cinemas.WeekendsFrom" @onchange="SetWeekendsFrom" />
+        <p class="hint">00:00 means any time.</p>
     </fieldset>
 
     <div class="actions">
@@ -280,4 +287,9 @@
     }
 
     private static AppSettings Clone(AppSettings s) => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, Json), Json)!;
+
+    // A time input gives "HH:mm" (#59).
+    private void SetWeekdaysFrom(ChangeEventArgs e) => _edit.Cinemas.WeekdaysFrom = e.Value?.ToString() ?? string.Empty;
+
+    private void SetWeekendsFrom(ChangeEventArgs e) => _edit.Cinemas.WeekendsFrom = e.Value?.ToString() ?? string.Empty;
 }
