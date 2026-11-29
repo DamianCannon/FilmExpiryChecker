@@ -150,3 +150,8 @@ h1:focus {
     .order select {
         margin-left: 0.4rem;
     }
+
+/* A wide table scrolls sideways in its own box, rather than widening the page (#80). */
+.table-scroll {
+    overflow-x: auto;
+}

@@ -79,19 +79,22 @@ internal sealed class AppWindow : Form
 
         public static void Restore(Form form, string file)
         {
-            form.Size = new Size(1400, 900);
+            // The pages are laid out for at least this (#80).
+            form.MinimumSize = new Size(WindowPlace.MinimumWidth, WindowPlace.MinimumHeight);
+            form.Size = new Size(WindowPlace.FirstWidth, WindowPlace.FirstHeight);
             form.StartPosition = FormStartPosition.CenterScreen;
             try
             {
                 if (File.Exists(file) && JsonSerializer.Deserialize<Kept>(File.ReadAllText(file)) is { } kept)
                 {
-                    var bounds = new Rectangle(kept.X, kept.Y, kept.Width, kept.Height);
-                    if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(bounds)))
+                    var screens = Screen.AllScreens.Select(s => new Area(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height));
+                    var opening = WindowPlace.Choose(new Area(kept.X, kept.Y, kept.Width, kept.Height), kept.Maximised, screens);
+                    if (opening.Bounds is { } bounds)
                     {
                         form.StartPosition = FormStartPosition.Manual;
-                        form.Bounds = bounds;
+                        form.Bounds = new Rectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height);
                     }
-                    if (kept.Maximised) form.WindowState = FormWindowState.Maximized;
+                    if (opening.Maximised) form.WindowState = FormWindowState.Maximized;
                 }
             }
             catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
