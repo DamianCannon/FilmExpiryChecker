@@ -13,10 +13,15 @@ public enum CinemaOrder
     Soonest,
 }
 
+/// <summary>A showing that suits, and what it clashes with in the family calendar, if anything (#60).</summary>
+public sealed record PlannedShowing(Screening Screening, BusyTime? Clash = null);
+
 /// <summary>One film worth seeing, with the showings that suit, by day.</summary>
-public sealed record PlannedFilm(CinemaFilm Film, IReadOnlyList<(DateOnly Day, IReadOnlyList<Screening> Showings)> Days)
+public sealed record PlannedFilm(CinemaFilm Film, IReadOnlyList<(DateOnly Day, IReadOnlyList<PlannedShowing> Showings)> Days)
 {
-    public Screening First => Days[0].Showings[0];
+    /// <summary>The first showing without a clash (or the first, if all clash).</summary>
+    public Screening First => Days.SelectMany(d => d.Showings).Select(s => s.Clash is null ? s.Screening : null).FirstOrDefault(s => s is not null)
+                              ?? Days[0].Showings[0].Screening;
 }
 
 /// <summary>What In cinemas shows: the films worth seeing that have a showing at a time that suits. Pure (#59).</summary>
@@ -31,13 +36,17 @@ public static class CinemaPlan
         return TimeOnly.FromTimeSpan(local.TimeOfDay) >= from;
     }
 
-    public static IReadOnlyList<PlannedFilm> For(IEnumerable<CinemaFilm> worth, CinemaSettings settings, CinemaOrder order)
+    /// <param name="busy">The family calendar's busy times: a showing that clashes is left out, or greyed (#60).</param>
+    public static IReadOnlyList<PlannedFilm> For(IEnumerable<CinemaFilm> worth, CinemaSettings settings, CinemaOrder order,
+        IReadOnlyList<BusyTime>? busy = null)
     {
         var planned = worth
             .Select(film => new PlannedFilm(film, film.Screenings.Where(s => Suits(s, settings))
-                .OrderBy(s => s.Start)
-                .GroupBy(s => DateOnly.FromDateTime(s.Start.DateTime))
-                .Select(g => (g.Key, (IReadOnlyList<Screening>)g.ToList()))
+                .Select(s => new PlannedShowing(s, busy is null ? null : BusyTimes.ClashOf(s, busy, settings.TravelMinutes)))
+                .Where(s => s.Clash is null || settings.Clashes == ClashDisplay.Grey)
+                .OrderBy(s => s.Screening.Start)
+                .GroupBy(s => DateOnly.FromDateTime(s.Screening.Start.DateTime))
+                .Select(g => (g.Key, (IReadOnlyList<PlannedShowing>)g.ToList()))
                 .ToList()))
             .Where(p => p.Days.Count > 0);
         return (order == CinemaOrder.Soonest

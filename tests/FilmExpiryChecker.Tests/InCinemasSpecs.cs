@@ -70,7 +70,7 @@ public sealed class InCinemasSpecs : IDisposable
         var evenings = Assert.Single(plan);
         Assert.Equal("Evenings", evenings.Film.Title);
         Assert.Equal([new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 5)], evenings.Days.Select(d => d.Day));
-        Assert.Equal([Monday(19, 30)], evenings.Days[0].Showings.Select(s => s.Start));
+        Assert.Equal([Monday(19, 30)], evenings.Days[0].Showings.Select(s => s.Screening.Start));
     }
 
     // ── Order ───────────────────────────────────────────────────────────────────

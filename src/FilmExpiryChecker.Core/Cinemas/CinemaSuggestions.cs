@@ -7,7 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace FilmExpiryChecker.Cinemas;
 
 /// <summary>The week's films at the cinemas nearby, sorted into what's worth seeing, with any cinema not read.</summary>
-public sealed record CinemaSuggestionsResult(WorthSeeingResult Films, IReadOnlyList<CinemaProblem> Problems);
+/// <param name="Busy">The family calendar's busy times over the same days; empty with no calendar, or one not read.</param>
+public sealed record CinemaSuggestionsResult(WorthSeeingResult Films, IReadOnlyList<CinemaProblem> Problems, IReadOnlyList<BusyTime>? Busy = null)
+{
+    public IReadOnlyList<BusyTime> BusyOrNone => Busy ?? [];
+}
 
 /// <summary>
 /// In cinemas, end to end (#58): read the five cinemas, group the screenings into films, look up the ones that could be
@@ -35,6 +39,35 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
 
         // Again with Letterboxd's own names, which the list of films seen uses.
         var all = detailed.Concat(films.Where(f => !candidates.Contains(f)));
-        return new CinemaSuggestionsResult(WorthSeeing.Sort(all, seen.HasSeen, months), week.Problems);
+        var (busy, calendarProblem) = await ReadCalendarAsync(settings.Cinemas.CalendarAddress, ct);
+        return new CinemaSuggestionsResult(WorthSeeing.Sort(all, seen.HasSeen, months),
+            calendarProblem is null ? week.Problems : [.. week.Problems, calendarProblem], busy);
+    }
+
+    /// <summary>
+    /// The family calendar's busy times (#60). Its address is a secret: never logged, never in a message. A calendar
+    /// that can't be read is said so, and clashes aren't checked.
+    /// </summary>
+    private async Task<(IReadOnlyList<BusyTime> Busy, CinemaProblem? Problem)> ReadCalendarAsync(string address, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return ([], null);
+        var log = loggers?.CreateLogger<CinemaSuggestions>();
+        var now = _time.GetUtcNow();
+        try
+        {
+            using var response = await http.GetAsync(address.Trim(), ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                log?.LogWarning("The calendar answered {Status}.", (int)response.StatusCode);
+                return ([], new CinemaProblem("Calendar", $"Your calendar couldn't be read (it answered {(int)response.StatusCode}), so clashes aren't checked. Check its address in Settings."));
+            }
+            return (BusyTimes.Read(await response.Content.ReadAsStringAsync(ct), now, now + CinemaListings.Ahead), null);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // The exception's own message could carry the address: only its kind is logged.
+            log?.LogWarning("The calendar couldn't be read: {Kind}.", ex.GetType().Name);
+            return ([], new CinemaProblem("Calendar", "Your calendar couldn't be read, so clashes aren't checked. Check its address in Settings."));
+        }
     }
 }

@@ -125,6 +125,27 @@
         <label for="weekends">At weekends, showings starting from</label>
         <input id="weekends" type="time" value="@_edit.Cinemas.WeekendsFrom" @onchange="SetWeekendsFrom" />
         <p class="hint">00:00 means any time.</p>
+
+        <label for="calendar">Family calendar, to skip times you're busy</label>
+        @if (_edit.Cinemas.CalendarAddress.Length > 0)
+        {
+            <p class="calendar-connected">A calendar is connected.
+                <button type="button" class="button button--plain" @onclick="RemoveCalendar">Remove it</button>
+            </p>
+        }
+        @* A secret: the saved address is never put back into the page. Pasting a new one replaces it. *@
+        <input id="calendar" type="password" autocomplete="off" spellcheck="false" value="" @onchange="SetCalendar"
+               placeholder="@(_edit.Cinemas.CalendarAddress.Length > 0 ? "Paste a new address to replace it" : "https://calendar.google.com/calendar/ical/…/basic.ics")" />
+        <p class="hint">In Google Calendar: Settings → your calendar → <em>Secret address in iCal format</em>. It's kept only on this PC, and only read.</p>
+
+        <label for="travel">Time to get there and back, either side of a showing</label>
+        <span class="with-unit"><input id="travel" type="number" min="0" max="240" @bind="_edit.Cinemas.TravelMinutes" /> minutes</span>
+
+        <label for="clashes">Showings that clash with the calendar</label>
+        <select id="clashes" @bind="_edit.Cinemas.Clashes">
+            <option value="@ClashDisplay.Hide">Leave them out</option>
+            <option value="@ClashDisplay.Grey">Show them greyed, with the clash</option>
+        </select>
     </fieldset>
 
     <div class="actions">
@@ -242,6 +263,10 @@
         string.IsNullOrWhiteSpace(s.Letterboxd.Username) ? "Enter your Letterboxd username."
         : s.JustWatch.ExpiringSoonDays is < 1 or > 365 ? "\"Leaving soon\" must be between 1 and 365 days."
         : s.Cache.ExpiryDays is < 1 or > 30 ? "Keep JustWatch's answers for between 1 and 30 days."
+        : s.Cinemas.CurrentReleaseMonths is < 0 or > 120 ? "Leave out films released within 0 to 120 months."
+        : s.Cinemas.TravelMinutes is < 0 or > 240 ? "Travel time must be between 0 and 240 minutes."
+        : s.Cinemas.CalendarAddress.Length > 0 && !s.Cinemas.CalendarAddress.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            ? "The calendar's address should start with https:// (Google calls it the \"secret address in iCal format\")."
         : null;
 
     private async Task<string?> CheckUsername(string username) => await Catalog.CheckUsername(username) switch
@@ -292,4 +317,13 @@
     private void SetWeekdaysFrom(ChangeEventArgs e) => _edit.Cinemas.WeekdaysFrom = e.Value?.ToString() ?? string.Empty;
 
     private void SetWeekendsFrom(ChangeEventArgs e) => _edit.Cinemas.WeekendsFrom = e.Value?.ToString() ?? string.Empty;
+
+    // The calendar's address is a secret (#60): only ever written into the settings, never read back into the page.
+    private void SetCalendar(ChangeEventArgs e)
+    {
+        var address = e.Value?.ToString()?.Trim();
+        if (!string.IsNullOrEmpty(address)) _edit.Cinemas.CalendarAddress = address;
+    }
+
+    private void RemoveCalendar() => _edit.Cinemas.CalendarAddress = string.Empty;
 }

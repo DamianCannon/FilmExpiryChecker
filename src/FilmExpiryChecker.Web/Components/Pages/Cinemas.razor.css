@@ -13,3 +13,5 @@
 .showing:hover { background: #e9f5f3; }
 .cinema-rest { margin-top: 1.5rem; color: #495057; }
 .credit { margin-top: 2rem; font-size: 0.8rem; color: #6c757d; }
+.showing--clash { color: #adb5bd; border-style: dashed; cursor: default; }
+
