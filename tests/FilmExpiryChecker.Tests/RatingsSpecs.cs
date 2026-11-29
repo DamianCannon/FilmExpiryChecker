@@ -135,14 +135,16 @@ public sealed class RatingsSpecs : IDisposable
     [Fact]
     public void Ratings_never_read_go_first_then_the_oldest()
     {
-        var cache = new RatingCache(_temp.File("ratings.json"));
-        cache.Set("recent", 4.0, 10, Now.AddDays(-2));
-        cache.Set("old", 3.0, 10, Now.AddDays(-40));
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        var cache = new FilmPageCache(data);
+        cache.Set("recent", null, 4.0, 10, Now.AddDays(-2));
+        cache.Set("old", null, 3.0, 10, Now.AddDays(-40));
 
-        Assert.True(cache.IsDue("never", Now));
-        Assert.True(cache.IsDue("old", Now));
-        Assert.False(cache.IsDue("recent", Now));
-        Assert.Equal(3.0, cache.Get("old")?.Rating);   // an old average is still shown until it's read again
+        Assert.True(cache.IsRatingDue("never", Now));
+        Assert.True(cache.IsRatingDue("old", Now));
+        Assert.False(cache.IsRatingDue("recent", Now));
+        Assert.Equal(3.0, cache.Rating("old")?.Rating);   // an old average is still shown until it's read again
     }
 
     // ── On the page and in the CSV ──────────────────────────────────────────────

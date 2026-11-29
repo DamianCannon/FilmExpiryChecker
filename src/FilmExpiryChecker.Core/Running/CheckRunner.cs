@@ -79,8 +79,7 @@ public sealed class CheckRunner(
 
         // Slug → IMDb ID, for matching films whose titles differ between Letterboxd and JustWatch; and the
         // Letterboxd averages, read from the same film pages (#52).
-        var imdbCache = new ImdbIdCache(data.ImdbCacheFile);
-        var ratings = new RatingCache(data.RatingCacheFile);
+        var pages = new FilmPageCache(data, _loggers.CreateLogger<FilmPageCache>());
 
         async Task<FilmPage> ReadFilmPage(string slug, CancellationToken token)
         {
@@ -88,16 +87,12 @@ public sealed class CheckRunner(
             var page = await scraper.TryFetchFilmPageAsync(slug, token);
             // Only a page that loaded is an answer: a passing fault mustn't be remembered as "no IMDb ID" (#45).
             if (page.Answered)
-            {
-                imdbCache.Set(slug, page.ImdbId);
-                imdbCache.Save();
-                ratings.Set(slug, page.Rating, page.Ratings, _time.GetUtcNow());
-            }
+                pages.Set(slug, page.ImdbId, page.Rating, page.Ratings, _time.GetUtcNow());
             return page;
         }
 
         async Task<string?> ResolveImdbId(string slug, CancellationToken token) =>
-            imdbCache.TryGet(slug, out var cached) ? cached : (await ReadFilmPage(slug, token)).ImdbId;
+            pages.TryGetImdbId(slug, out var cached) ? cached : (await ReadFilmPage(slug, token)).ImdbId;
 
         var cache = new JustWatchCache(
             data.JustWatchCacheFile, settings.Cache.ExpiryDays, _loggers.CreateLogger<JustWatchCache>(), _time,
@@ -156,6 +151,7 @@ public sealed class CheckRunner(
                         "JustWatch stopped answering properly part-way through. Your earlier results are kept; try again later.");
 
                 // Saved as it goes, so a run that is killed outright still keeps most of its work.
+                // (The film-page cache is saved once, at the end or on stopping (#83), not at every step.)
                 if ((i + 1) % SaveEvery == 0)
                     cache.Save();
 
@@ -166,6 +162,7 @@ public sealed class CheckRunner(
         {
             // Cancelled or failed part-way: keep every film fetched so far, so the next run needn't fetch it again.
             cache.Save();
+            pages.SaveIfChanged();
             log.LogInformation("Stopped part-way; the cache keeps the films checked so far.");
             throw;
         }
@@ -176,8 +173,8 @@ public sealed class CheckRunner(
             log.LogWarning("JustWatch offered films as \"{Type}\", which isn't a known kind; those offers are ignored.", type);
 
         // 4. Letterboxd averages: the ones never read first, then the oldest, a limited number each time (#52).
-        var due = watchlist.Where(f => !string.IsNullOrEmpty(f.Slug) && ratings.IsDue(f.Slug, _time.GetUtcNow()))
-            .OrderBy(f => ratings.Get(f.Slug)?.ReadAt ?? DateTimeOffset.MinValue)
+        var due = watchlist.Where(f => !string.IsNullOrEmpty(f.Slug) && pages.IsRatingDue(f.Slug, _time.GetUtcNow()))
+            .OrderBy(f => pages.Rating(f.Slug)?.ReadAt ?? DateTimeOffset.MinValue)
             .Take(RatingsPerRun)
             .ToList();
         if (due.Count > 0)
@@ -195,7 +192,7 @@ public sealed class CheckRunner(
             }
             finally
             {
-                ratings.Save();
+                pages.SaveIfChanged();
             }
             if (failedInARow >= 3)
                 log.LogWarning("Letterboxd didn't answer for ratings three times in a row; the rest wait for the next refresh.");
@@ -204,7 +201,7 @@ public sealed class CheckRunner(
         // 5. Save what was fetched
         progress?.Report(new RunProgress(RunStep.Saving));
         cache.Save();
-        ratings.Save();
+        pages.SaveIfChanged();
         log.LogInformation("Cache saved.");
 
         // Before this run can replace the latest: does it look right? (#45)
@@ -224,8 +221,8 @@ public sealed class CheckRunner(
                 Film = f,
                 Offers = offers.GetValueOrDefault(f.FilmId),
                 Match = matches.GetValueOrDefault(f.FilmId),
-                LetterboxdRating = ratings.Get(f.Slug)?.Rating,
-                LetterboxdRatings = ratings.Get(f.Slug)?.Ratings,
+                LetterboxdRating = pages.Rating(f.Slug)?.Rating,
+                LetterboxdRatings = pages.Rating(f.Slug)?.Ratings,
             }).ToList(),
         });
         log.LogInformation("Run saved as {Id}.", run.Id);

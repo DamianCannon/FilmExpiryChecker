@@ -68,19 +68,7 @@ public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFol
         }
     }
 
-    private Kept? Load(string cinema)
-    {
-        var path = FileOf(cinema);
-        SafeFile.DiscardLeftover(path);
-        if (!File.Exists(path)) return null;
-        try { return JsonSerializer.Deserialize<Kept>(File.ReadAllText(path)); }
-        catch (JsonException) { return null; }
-    }
+    private Kept? Load(string cinema) => JsonFile.Load<Kept?>(FileOf(cinema), () => null, _log);
 
-    private void Save(string cinema, Kept kept)
-    {
-        var path = FileOf(cinema);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        SafeFile.WriteAllText(path, JsonSerializer.Serialize(kept));
-    }
+    private void Save(string cinema, Kept kept) => JsonFile.Save(FileOf(cinema), kept);
 }

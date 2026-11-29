@@ -21,6 +21,9 @@ public sealed class DataFolder
     public string ImdbCacheFile => Path.Combine(CacheFolder, "imdb-ids.json");
     public string RatingCacheFile => Path.Combine(CacheFolder, "letterboxd-ratings.json");
 
+    /// <summary>What each Letterboxd film page said (#83); replaces the IMDb ID and ratings files above, which it reads once.</summary>
+    public string FilmPageCacheFile => Path.Combine(CacheFolder, "letterboxd-film-pages.json");
+
     /// <summary>Every film the owner has seen, from the Letterboxd export and RSS feed (#54).</summary>
     public string SeenFilmsFile => Path.Combine(Root, "seen-films.json");
     public string RunsFolder => Path.Combine(Root, "runs");

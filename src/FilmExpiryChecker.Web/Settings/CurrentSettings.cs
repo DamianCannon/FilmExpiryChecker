@@ -6,22 +6,41 @@ namespace FilmExpiryChecker.Web.Settings;
 
 /// <summary>
 /// The user's settings, as saved in the data folder, and a signal when they change, so the results on screen can
-/// regroup at once when the services or the "leaving soon" threshold change.
+/// regroup at once when the services or the "leaving soon" threshold change. The parsed file is kept in memory and
+/// read again only when it changes on disk (#83): the status bar asks several times a second during a refresh.
 /// </summary>
 public sealed class CurrentSettings(DataFolder data)
 {
     private static readonly JsonSerializerOptions Copy = new();
 
+    private sealed record Read((DateTime WrittenAt, long Length) Stamp, string Json, string? Problem);
+
+    private readonly Lock _gate = new();
+    private Read? _read;
+
     /// <summary>Raised (on the saving thread) after new settings are saved.</summary>
     public event Action? Changed;
 
     /// <summary>A fresh copy of the saved settings, safe to edit.</summary>
-    public AppSettings Load() => SettingsStore.Load(data.SettingsFile);
+    public AppSettings Load() => JsonSerializer.Deserialize<AppSettings>(Current().Json, Copy)!;
 
     public bool UsernameSet => !string.IsNullOrWhiteSpace(Load().Letterboxd.Username);
 
     /// <summary>Why settings.json can't be read (so the defaults are in use), or null.</summary>
-    public string? Problem => SettingsStore.Problem(data.SettingsFile);
+    public string? Problem => Current().Problem;
+
+    /// <summary>The settings as last read, read again if the file has changed since (by the app or by hand).</summary>
+    private Read Current()
+    {
+        var file = new FileInfo(data.SettingsFile);
+        var stamp = file.Exists ? (file.LastWriteTimeUtc, file.Length) : (DateTime.MinValue, -1L);
+        lock (_gate)
+        {
+            if (_read is { } read && read.Stamp == stamp) return read;
+            var settings = SettingsStore.Load(data.SettingsFile);
+            return _read = new Read(stamp, JsonSerializer.Serialize(settings, Copy), SettingsStore.Problem(data.SettingsFile));
+        }
+    }
 
     /// <summary>Saves the settings and says what that means for the results.</summary>
     public SettingsEffect Save(AppSettings settings)
@@ -31,7 +50,7 @@ public sealed class CurrentSettings(DataFolder data)
         tidy.Letterboxd.Username = tidy.Letterboxd.Username.Trim();
         tidy.JustWatch.MyServices = tidy.JustWatch.MyServices.Distinct().ToList();
 
-        SettingsStore.Save(data.SettingsFile, tidy);
+        Write(tidy);
         Changed?.Invoke();
         return SettingsChange.Effect(before, tidy);
     }
@@ -44,6 +63,15 @@ public sealed class CurrentSettings(DataFolder data)
     {
         var settings = Load();
         change(settings.Display);
-        SettingsStore.Save(data.SettingsFile, settings);
+        Write(settings);
+    }
+
+    private void Write(AppSettings settings)
+    {
+        lock (_gate)
+        {
+            SettingsStore.Save(data.SettingsFile, settings);
+            _read = null;   // read back as written, with its new stamp, next time
+        }
     }
 }

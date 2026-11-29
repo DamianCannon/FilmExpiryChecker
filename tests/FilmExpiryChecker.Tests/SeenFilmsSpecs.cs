@@ -133,9 +133,10 @@ public sealed class SeenFilmsSpecs : IDisposable
         var store = new SeenFilmStore(Data);
         store.ImportExport(LetterboxdExport.Read(ExportZip(), "export.zip").Films, "example-user", Now);
 
-        Assert.True(store.HasSeen("CROUCHING TIGER HIDDEN DRAGON", 2000));
-        Assert.False(store.HasSeen("Crouching Tiger, Hidden Dragon", 2001));
-        Assert.False(store.HasSeen("Stripes II", 1981));
+        var seen = store.Snapshot();
+        Assert.True(seen.Has("CROUCHING TIGER HIDDEN DRAGON", 2000));
+        Assert.False(seen.Has("Crouching Tiger, Hidden Dragon", 2001));
+        Assert.False(seen.Has("Stripes II", 1981));
     }
 
     [Fact]

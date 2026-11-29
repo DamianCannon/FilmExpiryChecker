@@ -43,31 +43,14 @@ public class JustWatchCache
 
     private void Load()
     {
-        SafeFile.DiscardLeftover(_filePath);
-        if (!File.Exists(_filePath))
-        {
-            _store = new Dictionary<string, CachedFilmData>();
-            return;
-        }
-
-        try
-        {
-            var json = File.ReadAllText(_filePath);
-            var stored = JsonSerializer.Deserialize<Dictionary<string, CachedFilmData>>(json, JsonOptions)
-                         ?? new Dictionary<string, CachedFilmData>();
-            // Entries from before countries were kept apart ("1234", not "GB:1234") are taken as this country's.
-            _store = new Dictionary<string, CachedFilmData>();
-            foreach (var (key, entry) in stored.OrderBy(kv => kv.Key.Contains(':') ? 0 : 1))
-                _store.TryAdd(key.Contains(':') ? key : $"{_region}:{key}", entry);
-        }
-        catch
-        {
-            _logger.LogWarning("Could not read cache file at {Path}, starting fresh.", _filePath);
-            _store = new Dictionary<string, CachedFilmData>();
-        }
+        var stored = JsonFile.Load(_filePath, () => new Dictionary<string, CachedFilmData>(), _logger, JsonOptions);
+        // Entries from before countries were kept apart ("1234", not "GB:1234") are taken as this country's.
+        _store = new Dictionary<string, CachedFilmData>();
+        foreach (var (key, entry) in stored.OrderBy(kv => kv.Key.Contains(':') ? 0 : 1))
+            _store.TryAdd(key.Contains(':') ? key : $"{_region}:{key}", entry);
     }
 
-    public void Save() => SafeFile.WriteAllText(_filePath, JsonSerializer.Serialize(_store, JsonOptions));
+    public void Save() => JsonFile.Save(_filePath, _store, JsonOptions);
 
     /// <summary>Returns true if a valid, non-expired entry exists for this film ID.</summary>
     public bool TryGet(string filmId, out CachedFilmData? data)
