@@ -13,16 +13,20 @@ public sealed class ClusterflickListings(HttpClient http, string cinema, string 
 {
     public const string Credit = "Listings from Clusterflick (clusterflick.com), CC BY 4.0.";
 
-    /// <summary>The owner's cinemas, by name and Clusterflick venue ID.</summary>
-    public static readonly IReadOnlyList<(string Cinema, string VenueId)> Venues =
+    /// <summary>The owner's cinemas: short name, Clusterflick venue ID, and full name and address (from Clusterflick's
+    /// venue index, for calendar events, #89).</summary>
+    public static readonly IReadOnlyList<(string Cinema, string VenueId, string Place)> Venues =
     [
-        ("Phoenix", "phoenixcinema.co.uk"),
-        ("ArtHouse", "arthousecrouchend.co.uk"),
-        ("Picturehouse", "picturehouses.com-crouch-end"),
-        ("Everyman", "everymancinema.com-muswell-hill"),
-        ("Vue", "myvue.com-north-finchley"),
-        ("JW3", "jw3.org.uk"),
+        ("Phoenix", "phoenixcinema.co.uk", "Phoenix Cinema, 52 High Road, London N2 9PJ"),
+        ("ArtHouse", "arthousecrouchend.co.uk", "ArtHouse Crouch End, 159A Tottenham Lane, London N8 9BT"),
+        ("Picturehouse", "picturehouses.com-crouch-end", "Crouch End Picturehouse, 165 Tottenham Lane, London N8 9BY"),
+        ("Everyman", "everymancinema.com-muswell-hill", "Everyman Muswell Hill, Fortis Green Road, London N10 3HP"),
+        ("Vue", "myvue.com-north-finchley", "Vue North Finchley, Great North Leisure Park, Chaplin Square, London N12 0GL"),
+        ("JW3", "jw3.org.uk", "JW3, 341-351 Finchley Road, London NW3 6ET"),
     ];
+
+    /// <summary>A cinema's full name and address, or just its name if it isn't one of the owner's.</summary>
+    public static string PlaceOf(string cinema) => Venues.FirstOrDefault(v => v.Cinema == cinema).Place ?? cinema;
 
     /// <summary>Films and programmes of films; talks and TV aren't.</summary>
     private static readonly HashSet<string> FilmCategories = new(StringComparer.OrdinalIgnoreCase) { "movie", "multiple-movies", "shorts" };

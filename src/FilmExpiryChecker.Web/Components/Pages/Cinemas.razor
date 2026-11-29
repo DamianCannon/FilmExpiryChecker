@@ -107,6 +107,9 @@
                                     @* No booking link: plain text, not a link to nowhere (#78). *@
                                     <span class="showing showing--no-link" title="Book on @(s.Cinema)'s website">@label</span>
                                 }
+                                @* Opens Google Calendar's new-event page, filled in; nothing is saved until the owner saves it there (#89). *@
+                                <a class="add-to-calendar" href="@CalendarLink.For(s, film.Title, _travelMinutes)" target="_blank" rel="noopener"
+                                   title="Add to Google Calendar" aria-label="Add @film.Title, @label, to Google Calendar">+ calendar</a>
                             }
                         }
                     </li>
@@ -154,6 +157,7 @@ else
     private CinemaOrder _order = CinemaOrder.Rating;
     private IReadOnlyList<PlannedFilm> _plan = [];
     private IReadOnlyList<PlannedFilm> _watchlistPlan = [];
+    private int _travelMinutes;
 
     protected override void OnInitialized()
     {
@@ -172,6 +176,7 @@ else
     private void Plan()
     {
         var cinemas = Current.Load().Cinemas;
+        _travelMinutes = cinemas.TravelMinutes;
         _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, cinemas, _order, latest.BusyOrNone) : [];
         _watchlistPlan = Service.Latest is { } l ? CinemaPlan.For(l.Films.WatchlistOrNone, cinemas, _order, l.BusyOrNone) : [];
     }
