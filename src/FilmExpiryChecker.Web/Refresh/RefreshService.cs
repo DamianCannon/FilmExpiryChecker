@@ -93,11 +93,11 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
             var settings = SettingsStore.Load(_data.SettingsFile);
             if (string.IsNullOrWhiteSpace(settings.Letterboxd.Username))
             {
-                outcome = Failed("No Letterboxd username is set yet. Add yours in Settings.", lastSuccess);
+                outcome = Failed("No Letterboxd username is set yet. Add yours in Settings.", lastSuccess, fixInSettings: true);
             }
             else
             {
-                var progress = new Relay(p =>
+                var progress = new Relay<RunProgress>(p =>
                     SetState(new RefreshState.Running(p.Step, p.Done, p.Total, startedAt, lastSuccess)));
                 var result = await new CheckRunner(_http, _data, _loggers, _time).RunAsync(settings, progress, stopping);
 
@@ -105,7 +105,7 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
                 {
                     outcome = Failed(
                         $"Letterboxd shows no films on {settings.Letterboxd.Username}'s watchlist. " +
-                        "Check the username in Settings, and that the watchlist is public.", lastSuccess);
+                        "Check the username in Settings, and that the watchlist is public.", lastSuccess, fixInSettings: true);
                 }
                 else
                 {
@@ -140,8 +140,8 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
             RequestRefresh();
     }
 
-    private RefreshState.Failed Failed(string reason, DateTimeOffset? lastSuccess) =>
-        new(reason, _time.GetUtcNow(), lastSuccess);
+    private RefreshState.Failed Failed(string reason, DateTimeOffset? lastSuccess, bool fixInSettings = false) =>
+        new(reason, _time.GetUtcNow(), lastSuccess, fixInSettings);
 
     private void SetState(RefreshState state)
     {
@@ -156,8 +156,4 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
     }
 
     /// <summary>Passes progress on synchronously, so it arrives in order.</summary>
-    private sealed class Relay(Action<RunProgress> report) : IProgress<RunProgress>
-    {
-        public void Report(RunProgress value) => report(value);
-    }
 }

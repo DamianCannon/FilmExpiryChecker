@@ -74,64 +74,90 @@ public sealed class CheckRunner(
         AppSettings settings, IProgress<RunProgress>? progress = null, CancellationToken ct = default)
     {
         var log = _loggers.CreateLogger<CheckRunner>();
-        var scraper = new LetterboxdScraper(
-            http, settings.Letterboxd.Username, _loggers.CreateLogger<LetterboxdScraper>(), _time);
+        var scraper = new LetterboxdScraper(http, settings.Letterboxd.Username, _loggers.CreateLogger<LetterboxdScraper>(), _time);
+        // What each film page said: IMDb IDs, for films whose titles differ on JustWatch, and averages (#52, #83).
+        var pages = new FilmPages(scraper, new FilmPageCache(data, _loggers.CreateLogger<FilmPageCache>()), _time);
+        var cache = new JustWatchCache(data.JustWatchCacheFile, settings.Cache.ExpiryDays, _loggers.CreateLogger<JustWatchCache>(),
+            _time, settings.JustWatch.MyServices, settings.JustWatch.Region);
+        var client = new JustWatchClient(http, settings.JustWatch.Region, cache, pages.ResolveImdbIdAsync,
+            _loggers.CreateLogger<JustWatchClient>(), _time);
 
-        // Slug → IMDb ID, for matching films whose titles differ between Letterboxd and JustWatch; and the
-        // Letterboxd averages, read from the same film pages (#52).
-        var pages = new FilmPageCache(data, _loggers.CreateLogger<FilmPageCache>());
-
-        async Task<FilmPage> ReadFilmPage(string slug, CancellationToken token)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(300), _time, token);
-            var page = await scraper.TryFetchFilmPageAsync(slug, token);
-            // Only a page that loaded is an answer: a passing fault mustn't be remembered as "no IMDb ID" (#45).
-            if (page.Answered)
-                pages.Set(slug, page.ImdbId, page.Rating, page.Ratings, _time.GetUtcNow());
-            return page;
-        }
-
-        async Task<string?> ResolveImdbId(string slug, CancellationToken token) =>
-            pages.TryGetImdbId(slug, out var cached) ? cached : (await ReadFilmPage(slug, token)).ImdbId;
-
-        var cache = new JustWatchCache(
-            data.JustWatchCacheFile, settings.Cache.ExpiryDays, _loggers.CreateLogger<JustWatchCache>(), _time,
-            settings.JustWatch.MyServices, settings.JustWatch.Region);
-        var client = new JustWatchClient(
-            http, settings.JustWatch.Region, cache, ResolveImdbId, _loggers.CreateLogger<JustWatchClient>(), _time);
-
-        // 1. The watchlist
-        progress?.Report(new RunProgress(RunStep.ReadingWatchlist));
-        var watchlist = await scraper.GetWatchlistAsync(
-            new Relay<WatchlistPage>(p =>
-                progress?.Report(new RunProgress(RunStep.ReadingWatchlist, p.Page, null, p.FilmsSoFar))),
-            ct);
-
-        if (watchlist.Count == 0)
-            return new RunResult { Outcome = RunOutcome.EmptyWatchlist, Films = new() };
-
-        // A film added while the pages are read shifts them, so one film can end one page and start the next.
-        watchlist = watchlist.DistinctBy(f => f.FilmId).ToList();
-
-        log.LogInformation("Total films in watchlist: {Count}", watchlist.Count);
-
-        // Films logged lately, from the public RSS feed, join the films seen (#54). Extra: never fails the run.
+        // 1. The watchlist, and films logged lately (#54)
+        var watchlist = await ReadWatchlistAsync(scraper, progress, log, ct);
+        if (watchlist.Count == 0) return new RunResult { Outcome = RunOutcome.EmptyWatchlist, Films = new() };
         await AddRecentlySeen(scraper, settings.Letterboxd.Username, log, ct);
 
         // 2. The streaming services, for their names
+        var services = await ReadServicesAsync(client, progress, log, ct);
+
+        // 3. Each film's offers
+        var checkedFilms = await CheckFilmsAsync(watchlist, client, cache, pages.Cache, progress, log, ct);
+
+        // 4. Letterboxd averages: the ones never read first, then the oldest, a limited number each time (#52)
+        await ReadRatingsAsync(watchlist, pages, progress, log, ct);
+
+        // 5. Save what was fetched, and check it looks right before it can replace the latest (#45)
+        progress?.Report(new RunProgress(RunStep.Saving));
+        cache.Save();
+        pages.Cache.SaveIfChanged();
+        log.LogInformation("Cache saved.");
+        CheckPlausible(settings, watchlist.Count, checkedFilms.LookedUp, checkedFilms.Offers, log);
+
+        // 6. Keep the run itself, raw offers and all, so it can be shown and regrouped later
+        var run = SaveRun(settings, watchlist, services, checkedFilms, pages.Cache, log);
+        return new RunResult { Outcome = RunOutcome.Completed, Films = run.Group(_time), ServiceCount = services.Count, Run = run };
+    }
+
+    /// <summary>Reads Letterboxd film pages, politely, remembering what each said (only a page that loaded, #45).</summary>
+    private sealed class FilmPages(LetterboxdScraper scraper, FilmPageCache cache, TimeProvider time)
+    {
+        public FilmPageCache Cache => cache;
+
+        public async Task<FilmPage> ReadAsync(string slug, CancellationToken ct)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(300), time, ct);
+            var page = await scraper.TryFetchFilmPageAsync(slug, ct);
+            // Only a page that loaded is an answer: a passing fault mustn't be remembered as "no IMDb ID" (#45).
+            if (page.Answered) cache.Set(slug, page.ImdbId, page.Rating, page.Ratings, time.GetUtcNow());
+            return page;
+        }
+
+        public async Task<string?> ResolveImdbIdAsync(string slug, CancellationToken ct) =>
+            cache.TryGetImdbId(slug, out var known) ? known : (await ReadAsync(slug, ct)).ImdbId;
+    }
+
+    /// <summary>What step 3 found: each film's offers and JustWatch match, and which films were asked this time.</summary>
+    private sealed record CheckedFilms(Dictionary<string, List<Offer>?> Offers, Dictionary<string, TitleMatch?> Matches, List<string> LookedUp);
+
+    private static async Task<List<WatchlistFilm>> ReadWatchlistAsync(
+        LetterboxdScraper scraper, IProgress<RunProgress>? progress, ILogger log, CancellationToken ct)
+    {
+        progress?.Report(new RunProgress(RunStep.ReadingWatchlist));
+        var watchlist = await scraper.GetWatchlistAsync(
+            new Relay<WatchlistPage>(p => progress?.Report(new RunProgress(RunStep.ReadingWatchlist, p.Page, null, p.FilmsSoFar))), ct);
+        // A film added while the pages are read shifts them, so one film can end one page and start the next.
+        watchlist = watchlist.DistinctBy(f => f.FilmId).ToList();
+        if (watchlist.Count > 0) log.LogInformation("Total films in watchlist: {Count}", watchlist.Count);
+        return watchlist;
+    }
+
+    private static async Task<List<Package>> ReadServicesAsync(
+        JustWatchClient client, IProgress<RunProgress>? progress, ILogger log, CancellationToken ct)
+    {
         progress?.Report(new RunProgress(RunStep.FetchingServices));
         var services = await client.GetProvidersAsync(ct);
         if (services.Count == 0)
             throw new RunFailedException("Couldn't reach JustWatch to get the list of streaming services. Try again later.");
         log.LogInformation("{Count} providers loaded.", services.Count);
+        return services;
+    }
 
-        // 3. Each film's offers
+    private static async Task<CheckedFilms> CheckFilmsAsync(List<WatchlistFilm> watchlist, JustWatchClient client, JustWatchCache cache,
+        FilmPageCache pages, IProgress<RunProgress>? progress, ILogger log, CancellationToken ct)
+    {
         log.LogInformation("Cache: {Count} entries, {Expired} expired.", cache.Count, cache.ExpiredCount);
         progress?.Report(new RunProgress(RunStep.CheckingFilms, 0, watchlist.Count));
-
-        var offers = new Dictionary<string, List<Offer>?>();
-        var matches = new Dictionary<string, TitleMatch?>();
-        var lookedUp = new List<string>();   // the films asked of JustWatch this time, not answered from the cache
+        var found = new CheckedFilms(new(), new(), new());   // LookedUp: asked of JustWatch this time, not answered from the cache
         try
         {
             for (var i = 0; i < watchlist.Count; i++)
@@ -139,9 +165,9 @@ public sealed class CheckRunner(
                 var film = watchlist[i];
                 var fetchedBefore = client.Fetched;
                 var lookup = await client.LookUpAsync(film, ct);
-                offers[film.FilmId] = lookup.Offers;
-                matches[film.FilmId] = lookup.Match;
-                if (client.Fetched > fetchedBefore) lookedUp.Add(film.FilmId);
+                found.Offers[film.FilmId] = lookup.Offers;
+                found.Matches[film.FilmId] = lookup.Match;
+                if (client.Fetched > fetchedBefore) found.LookedUp.Add(film.FilmId);
 
                 // Failed searches look like "not found": a run of them, or too many overall, means JustWatch is
                 // down or has changed, not the films.
@@ -150,8 +176,8 @@ public sealed class CheckRunner(
                     throw new RunFailedException(
                         "JustWatch stopped answering properly part-way through. Your earlier results are kept; try again later.");
 
-                // Saved as it goes, so a run that is killed outright still keeps most of its work.
-                // (The film-page cache is saved once, at the end or on stopping (#83), not at every step.)
+                // Saved as it goes, so a run that is killed outright still keeps most of its work. (The film-page
+                // cache is saved once, at the end or on stopping (#83), not at every step.)
                 if ((i + 1) % SaveEvery == 0)
                     cache.Save();
 
@@ -168,46 +194,43 @@ public sealed class CheckRunner(
         }
 
         // Offers of a kind not known are ignored in grouping; say so once each, in case JustWatch adds one.
-        foreach (var type in offers.Values.SelectMany(o => o ?? []).Select(o => o.MonetizationType)
+        foreach (var type in found.Offers.Values.SelectMany(o => o ?? []).Select(o => o.MonetizationType)
                      .Where(t => OfferKinds.Of(t) == OfferKind.Unknown).Distinct(StringComparer.OrdinalIgnoreCase))
             log.LogWarning("JustWatch offered films as \"{Type}\", which isn't a known kind; those offers are ignored.", type);
+        return found;
+    }
 
-        // 4. Letterboxd averages: the ones never read first, then the oldest, a limited number each time (#52).
-        var due = watchlist.Where(f => !string.IsNullOrEmpty(f.Slug) && pages.IsRatingDue(f.Slug, _time.GetUtcNow()))
-            .OrderBy(f => pages.Rating(f.Slug)?.ReadAt ?? DateTimeOffset.MinValue)
+    private async Task ReadRatingsAsync(List<WatchlistFilm> watchlist, FilmPages pages, IProgress<RunProgress>? progress, ILogger log,
+        CancellationToken ct)
+    {
+        var due = watchlist.Where(f => !string.IsNullOrEmpty(f.Slug) && pages.Cache.IsRatingDue(f.Slug, _time.GetUtcNow()))
+            .OrderBy(f => pages.Cache.Rating(f.Slug)?.ReadAt ?? DateTimeOffset.MinValue)
             .Take(RatingsPerRun)
             .ToList();
-        if (due.Count > 0)
+        if (due.Count == 0) return;
+
+        progress?.Report(new RunProgress(RunStep.ReadingRatings, 0, due.Count));
+        var failedInARow = 0;
+        try
         {
-            progress?.Report(new RunProgress(RunStep.ReadingRatings, 0, due.Count));
-            var failedInARow = 0;
-            try
+            for (var i = 0; i < due.Count && failedInARow < 3; i++)
             {
-                for (var i = 0; i < due.Count && failedInARow < 3; i++)
-                {
-                    // Ratings are extra: Letterboxd not answering leaves them blank, never fails the run.
-                    failedInARow = (await ReadFilmPage(due[i].Slug, ct)).Answered ? 0 : failedInARow + 1;
-                    progress?.Report(new RunProgress(RunStep.ReadingRatings, i + 1, due.Count));
-                }
+                // Ratings are extra: Letterboxd not answering leaves them blank, never fails the run.
+                failedInARow = (await pages.ReadAsync(due[i].Slug, ct)).Answered ? 0 : failedInARow + 1;
+                progress?.Report(new RunProgress(RunStep.ReadingRatings, i + 1, due.Count));
             }
-            finally
-            {
-                pages.SaveIfChanged();
-            }
-            if (failedInARow >= 3)
-                log.LogWarning("Letterboxd didn't answer for ratings three times in a row; the rest wait for the next refresh.");
         }
+        finally
+        {
+            pages.Cache.SaveIfChanged();
+        }
+        if (failedInARow >= 3)
+            log.LogWarning("Letterboxd didn't answer for ratings three times in a row; the rest wait for the next refresh.");
+    }
 
-        // 5. Save what was fetched
-        progress?.Report(new RunProgress(RunStep.Saving));
-        cache.Save();
-        pages.SaveIfChanged();
-        log.LogInformation("Cache saved.");
-
-        // Before this run can replace the latest: does it look right? (#45)
-        CheckPlausible(settings, watchlist.Count, lookedUp, offers, log);
-
-        // 6. Keep the run itself, raw offers and all, so it can be shown and regrouped later
+    private SavedRun SaveRun(AppSettings settings, List<WatchlistFilm> watchlist, List<Package> services, CheckedFilms found,
+        FilmPageCache pages, ILogger log)
+    {
         var run = new RunStore(data).Save(new SavedRun
         {
             RanAt = _time.GetUtcNow(),
@@ -219,8 +242,8 @@ public sealed class CheckRunner(
             Films = watchlist.Select(f => new SavedFilm
             {
                 Film = f,
-                Offers = offers.GetValueOrDefault(f.FilmId),
-                Match = matches.GetValueOrDefault(f.FilmId),
+                Offers = found.Offers.GetValueOrDefault(f.FilmId),
+                Match = found.Matches.GetValueOrDefault(f.FilmId),
                 LetterboxdRating = pages.Rating(f.Slug)?.Rating,
                 LetterboxdRatings = pages.Rating(f.Slug)?.Ratings,
             }).ToList(),
@@ -231,10 +254,8 @@ public sealed class CheckRunner(
         var pruned = new RunStore(data).Prune(_time.GetUtcNow(), _time.LocalTimeZone);
         if (pruned.Count > 0)
             log.LogInformation("Tidied {Count} older runs, keeping the latest of each earlier week.", pruned.Count);
-
-        return new RunResult { Outcome = RunOutcome.Completed, Films = run.Group(_time), ServiceCount = services.Count, Run = run };
+        return run;
     }
-
     private async Task AddRecentlySeen(LetterboxdScraper scraper, string username, ILogger log, CancellationToken ct)
     {
         var xml = await scraper.TryFetchFeedAsync(ct);
@@ -304,8 +325,4 @@ public sealed class CheckRunner(
     }
 
     /// <summary>Passes each report straight on, on the same thread, so progress arrives in order.</summary>
-    private sealed class Relay<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
 }

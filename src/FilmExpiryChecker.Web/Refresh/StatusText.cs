@@ -45,8 +45,8 @@ public static class StatusText
     {
         var text = $"Last refresh failed: {f.Reason}";
         if (shown is not null) text += $" Showing results from {Day(shown.RanAt, now, zone)}.";
-        var settingsProblem = f.Reason.Contains("Settings", StringComparison.Ordinal);
-        return new StatusLine(text, OfferRetry: !settingsProblem, PointToSettings: settingsProblem);
+        // Said by whoever raised it, not guessed from the wording (#84).
+        return new StatusLine(text, OfferRetry: !f.FixInSettings, PointToSettings: f.FixInSettings);
     }
 
     /// <summary>"today at 07:12", "yesterday at 21:40", "on 25 Nov at 19:46" (with the year if it isn't this one).</summary>
