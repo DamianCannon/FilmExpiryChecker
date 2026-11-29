@@ -101,11 +101,10 @@ public sealed class SettingsTakeEffectSpecs : IDisposable
         Assert.False(refresh.RequestRefresh(afterCurrent: true));   // still only one waiting
         gate.Set();
 
-        var clock = Stopwatch.StartNew();
-        while (new RunStore(app.Data).List().Count < 2 && clock.Elapsed < TimeSpan.FromSeconds(15)) await Task.Delay(20);
-        while (refresh.State is RefreshState.Running && clock.Elapsed < TimeSpan.FromSeconds(15)) await Task.Delay(20);
-        await Task.Delay(200);
+        await Awaits.Until(refresh, () => new RunStore(app.Data).List().Count >= 2 && refresh.State is not RefreshState.Running,
+            "both refreshes to finish");
 
+        Assert.Equal(2, refresh.RunsStarted);   // the one asked for twice while waiting ran once, and nothing after
         Assert.Equal(2, network.RequestedUrls.Count(u => u == FakeSites.Watchlist + "1/"));
         Assert.Equal(1, mostAtOnce);
     }

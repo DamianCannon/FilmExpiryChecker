@@ -172,8 +172,9 @@ public sealed class InCinemasSpecs : IDisposable
 
         await service.ReadAsync();
         await service.ReadAsync();                        // opened again within the hour
+        var reread = CinemaReads.Next(service);
         latest.Replace(new SavedRun { RanAt = Monday(9, 0) });   // the daily refresh finished
-        await Task.Delay(100);
+        await reread;
 
         Assert.Equal(2, reads);
     }
