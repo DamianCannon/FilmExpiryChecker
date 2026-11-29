@@ -19,6 +19,13 @@ public sealed record CinemaWeek(IReadOnlyList<Screening> Screenings, IReadOnlyLi
 public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFolder data, TimeProvider? time = null, ILogger? log = null)
 {
     public static readonly TimeSpan Ahead = TimeSpan.FromDays(14);
+
+    /// <summary>The owner's five cinemas, all from Clusterflick; the Phoenix's own page if Clusterflick can't be read.</summary>
+    public static IReadOnlyList<ICinemaListings> Nearby(HttpClient http) =>
+        ClusterflickListings.Venues.Select(v => v.Cinema == "Phoenix"
+                ? (ICinemaListings)new WithFallback(new ClusterflickListings(http, v.Cinema, v.VenueId), new PhoenixListings(http))
+                : new ClusterflickListings(http, v.Cinema, v.VenueId))
+            .ToList();
     public static readonly TimeSpan KeptFor = TimeSpan.FromDays(1);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
