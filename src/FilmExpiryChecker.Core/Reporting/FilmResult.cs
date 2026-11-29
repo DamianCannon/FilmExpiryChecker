@@ -60,8 +60,6 @@ public class FilmResult
     /// <summary>Earliest expiry across all relevant offers, if known.</summary>
     public DateTime? EarliestExpiry { get; set; }
 
-    public int? DaysUntilExpiry => DaysLeftAt(DateTimeOffset.UtcNow, TimeZoneInfo.Local);
-
     /// <summary>Calendar days left from today where the user is (0 is the last day), counted from the day the
     /// results are looked at, not the day they were fetched.</summary>
     public int? DaysLeftAt(DateTimeOffset now, TimeZoneInfo zone) =>
