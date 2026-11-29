@@ -10,13 +10,15 @@
 @inject NavigationManager Navigation
 @inject FilmExpiryChecker.Web.History.RunHistory History
 
-<PageTitle>Film Expiry Checker</PageTitle>
+<PageTitle>Film Expiry Checker — Results</PageTitle>
 
 @* Shows the last saved results straight away and never waits for a refresh; when one finishes, its results
    replace these whole. Changing your services or threshold in Settings regroups them at once. *@
 
 @if (_run is not null)
 {
+    @* The page's heading, for screen readers and for focus on arriving (#80); the groups below are its sections. *@
+    <h1 class="visually-hidden">Results</h1>
     <p class="downloads"><a href="download/latest.csv" download>Download these results as CSV</a></p>
     <ResultsView Run="_run" MyServices="_settings.JustWatch.MyServices" ExpiringSoonDays="_settings.JustWatch.ExpiringSoonDays"
                  CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" Previous="_previous" />
