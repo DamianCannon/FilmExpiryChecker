@@ -15,7 +15,7 @@
     <span>On your services: <strong>@_onMine</strong></span>
     <span class="urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
     <label class="order">Order within groups
-        <select @bind="_order" @bind:after="Regroup">
+        <select @bind="_order" @bind:after="OrderPicked">
             <option value="@FilmOrder.Usual">Soonest first, then by title</option>
             <option value="@FilmOrder.Imdb">IMDb rating</option>
             <option value="@FilmOrder.Letterboxd">Letterboxd rating</option>
@@ -167,6 +167,23 @@
 
     /// <summary>Watchlist films showing at a cinema nearby, by Letterboxd film ID: each gets an "in cinemas" badge (#87).</summary>
     [Parameter] public IReadOnlySet<string>? InCinemas { get; set; }
+
+    /// <summary>The order to open with, as last chosen (#88); the usual one if not given.</summary>
+    [Parameter] public FilmOrder? Order { get; set; }
+
+    /// <summary>Told when another order is chosen, to remember it.</summary>
+    [Parameter] public EventCallback<FilmOrder> OrderChanged { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Order is { } order) _order = order;
+    }
+
+    private async Task OrderPicked()
+    {
+        Regroup();
+        await OrderChanged.InvokeAsync(_order);
+    }
 
     private RunChanges? _changes;
 

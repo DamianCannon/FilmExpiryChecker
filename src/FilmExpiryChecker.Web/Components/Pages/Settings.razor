@@ -243,6 +243,8 @@
             return;
         }
 
+        // The pages' remembered orders may have changed since this page opened (#88): keep them as they are now.
+        _edit.Display = Current.Load().Display;
         var effect = Current.Save(_edit);
         _saved = Current.Load();
         _edit = Clone(_saved);

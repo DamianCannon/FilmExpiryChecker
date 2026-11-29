@@ -35,4 +35,15 @@ public sealed class CurrentSettings(DataFolder data)
         Changed?.Invoke();
         return SettingsChange.Effect(before, tidy);
     }
+
+    /// <summary>
+    /// Remembers how a page was left (#88), changing nothing else. Not announced as a change: nothing else depends on
+    /// it, and a page shouldn't reload because its own order was saved.
+    /// </summary>
+    public void Remember(Action<DisplaySettings> change)
+    {
+        var settings = Load();
+        change(settings.Display);
+        SettingsStore.Save(data.SettingsFile, settings);
+    }
 }
