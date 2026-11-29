@@ -47,6 +47,9 @@ public class DisplaySettings
     /// <summary>The order of the films on In cinemas: Rating or Soonest.</summary>
     public string CinemasOrder { get; set; } = "Rating";
 
+    /// <summary>The Results groups folded away, by name (#90); null until one is opened or folded, for the usual ones.</summary>
+    public List<string>? FoldedGroups { get; set; }
+
     /// <summary>The named value, or <paramref name="usual"/> if it isn't one.</summary>
     public static T Parse<T>(string name, T usual) where T : struct, Enum =>
         Enum.TryParse<T>(name, ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : usual;

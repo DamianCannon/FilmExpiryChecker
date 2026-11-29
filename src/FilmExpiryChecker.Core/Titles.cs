@@ -21,4 +21,17 @@ public static class Titles
         else if (s.StartsWith("a ")) s = s[2..];
         return s;
     }
+
+    /// <summary>
+    /// A title for finding as you type (#90): <see cref="Normalise"/>d, and without accents, so "amelie" finds
+    /// "Amélie". Only for searching: matching keys stay as <see cref="Normalise"/> makes them.
+    /// </summary>
+    public static string ForSearch(string title)
+    {
+        var plain = new System.Text.StringBuilder();
+        foreach (var c in title.Normalize(System.Text.NormalizationForm.FormD))
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                plain.Append(c);
+        return Normalise(plain.ToString().Normalize(System.Text.NormalizationForm.FormC));
+    }
 }

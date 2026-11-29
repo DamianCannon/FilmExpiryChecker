@@ -110,3 +110,13 @@ td a {
 .rating { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th.rating abbr { text-decoration: none; }
 .badge.in-cinemas { background: var(--teal); color: var(--paper); text-decoration: none; }
+
+/* Find, and the folding groups (#90). */
+.filter input { margin-left: 0.4rem; font: inherit; padding: 0.25rem 0.5rem; border: 1px solid var(--grey); border-radius: 4px; width: 12rem; }
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible h2 { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* The fold arrow is drawn, not written, so the heading reads as words alone. */
+details > summary h2::before { content: "▸"; display: inline-block; width: 1.1em; }
+details[open] > summary h2::before { content: "▾"; }
+.no-match { color: var(--muted); }
