@@ -31,6 +31,7 @@ public sealed class ResultsPageSpecs : IDisposable
         _context.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
         _context.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();   // Home compares with the run before (#50)
         _context.Services.AddSingleton<IRefreshStatus>(new FakeRefreshStatus());
+        _context.Services.AddSingleton(IdleCinemas.For(_data));   // Home marks watchlist films in cinemas (#87)
     }
 
     public void Dispose()

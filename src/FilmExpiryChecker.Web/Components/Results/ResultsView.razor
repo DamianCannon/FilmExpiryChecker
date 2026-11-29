@@ -105,7 +105,12 @@
                 {
                     var days = film.DaysLeftAt(_now, Time.LocalTimeZone);
                     <tr @key="film.Film.FilmId">
-                        <td class="title"><a href="https://letterboxd.com/film/@film.Film.Slug/" target="_blank" rel="noopener">@film.Film.Title</a></td>
+                        <td class="title"><a href="https://letterboxd.com/film/@film.Film.Slug/" target="_blank" rel="noopener">@film.Film.Title</a>
+                            @if (InCinemas?.Contains(film.Film.FilmId) == true)
+                            {
+                                <a class="badge in-cinemas" href="cinemas" title="Showing at a cinema nearby: see In cinemas">in cinemas</a>
+                            }
+                        </td>
                         <td class="year">@film.Film.Year</td>
                         @if (look.ShowExpiry)
                         {
@@ -159,6 +164,9 @@
 
     /// <summary>The run before this one: what changed since shows above the groups (#50).</summary>
     [Parameter] public SavedRun? Previous { get; set; }
+
+    /// <summary>Watchlist films showing at a cinema nearby, by Letterboxd film ID: each gets an "in cinemas" badge (#87).</summary>
+    [Parameter] public IReadOnlySet<string>? InCinemas { get; set; }
 
     private RunChanges? _changes;
 

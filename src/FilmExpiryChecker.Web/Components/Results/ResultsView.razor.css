@@ -109,3 +109,4 @@ td a {
 
 .rating { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th.rating abbr { text-decoration: none; }
+.badge.in-cinemas { background: var(--teal); color: var(--paper); text-decoration: none; }

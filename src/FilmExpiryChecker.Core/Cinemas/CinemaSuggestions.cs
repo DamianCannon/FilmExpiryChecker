@@ -30,8 +30,10 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
 
         // First without details: only the films that could be suggested are worth looking up.
         var films = WorthSeeing.Films(week.Screenings);
-        var first = WorthSeeing.Sort(films, seen.Has, months, seen.HasTmdb);
-        var candidates = first.Worth.ToHashSet();
+        // The watchlist as of the latest streaming refresh, whose films come first (#87).
+        var watchlist = new WatchlistFilms(new RunStore(data).Latest()?.Films.Select(f => f.Film) ?? []);
+        var first = WorthSeeing.Sort(films, seen.Has, months, seen.HasTmdb, watchlist);
+        var candidates = first.Worth.Concat(first.WatchlistOrNone).Select(f => f with { WatchlistId = null }).ToHashSet();
         var justWatch = new JustWatchClient(http, settings.JustWatch.Region,
             new JustWatchCache(data.JustWatchCacheFile, settings.Cache.ExpiryDays, time: _time, region: settings.JustWatch.Region), time: _time);
         var lookup = new FilmDetailsLookup(new LetterboxdScraper(http, settings.Letterboxd.Username, time: _time), justWatch, data, _time);
@@ -40,7 +42,7 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
         // Again with Letterboxd's own names, which the list of films seen uses.
         var all = detailed.Concat(films.Where(f => !candidates.Contains(f)));
         var (busy, calendarProblem) = await ReadCalendarAsync(settings.Cinemas.CalendarAddress, ct);
-        return new CinemaSuggestionsResult(WorthSeeing.Sort(all, seen.Has, months, seen.HasTmdb),
+        return new CinemaSuggestionsResult(WorthSeeing.Sort(all, seen.Has, months, seen.HasTmdb, watchlist),
             calendarProblem is null ? week.Problems : [.. week.Problems, calendarProblem], busy);
     }
 

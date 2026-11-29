@@ -47,14 +47,23 @@
         </label>
     </div>
 
-    @if (_plan.Count == 0)
+    @if (_watchlistPlan.Count > 0)
+    {
+        @* Films on the watchlist come first, current releases or not (#87). *@
+        <h2 class="cinema-group cinema-group--watchlist">On your watchlist <span class="count">(@Words.Count(_watchlistPlan.Count, "film"))</span></h2>
+    }
+    else if (_plan.Count == 0)
     {
         <p class="cinema-none">Nothing to suggest at times that suit in the next two weeks.</p>
     }
-    @foreach (var planned in _plan)
+    @foreach (var planned in _watchlistPlan.Concat(_plan))
     {
         var film = planned.Film;
-        <section class="cinema-film" @key="film.TmdbId?.ToString() ?? film.Title">
+        @if (_watchlistPlan.Count > 0 && _plan.Count > 0 && ReferenceEquals(planned, _plan[0]))
+        {
+            <h2 class="cinema-group">Other suggestions</h2>
+        }
+        <section class="cinema-film @(film.WatchlistId is null ? "" : "cinema-film--watchlist")" @key="film.TmdbId?.ToString() ?? film.Title">
             <h2>
                 @if (film.Details?.Slug is { } slug)
                 {
@@ -144,6 +153,7 @@ else
 @code {
     private CinemaOrder _order = CinemaOrder.Rating;
     private IReadOnlyList<PlannedFilm> _plan = [];
+    private IReadOnlyList<PlannedFilm> _watchlistPlan = [];
 
     protected override void OnInitialized()
     {
@@ -157,8 +167,12 @@ else
         if (firstRender && RendererInfo.IsInteractive) _ = Service.ReadAsync();
     }
 
-    private void Plan() =>
-        _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, Current.Load().Cinemas, _order, latest.BusyOrNone) : [];
+    private void Plan()
+    {
+        var cinemas = Current.Load().Cinemas;
+        _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, cinemas, _order, latest.BusyOrNone) : [];
+        _watchlistPlan = Service.Latest is { } l ? CinemaPlan.For(l.Films.WatchlistOrNone, cinemas, _order, l.BusyOrNone) : [];
+    }
 
     private void OnChanged() => _ = InvokeAsync(() =>
     {
