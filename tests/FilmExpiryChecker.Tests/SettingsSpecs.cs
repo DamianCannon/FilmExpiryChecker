@@ -351,6 +351,19 @@ public sealed class SettingsPageSpecs : IDisposable
     }
 
     [Fact]
+    public void The_message_after_saving_shows_beside_the_Save_button_not_at_the_top_of_the_page()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#soon").Change("30");
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal("actions", page.Find(".notice").PreviousElementSibling!.ClassName));
+        Assert.Single(page.FindAll(".notice"));
+    }
+
+    [Fact]
     public void An_empty_weekday_time_is_refused_and_not_saved()
     {
         WithUser();

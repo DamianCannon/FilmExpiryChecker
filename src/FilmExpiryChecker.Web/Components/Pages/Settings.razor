@@ -36,16 +36,6 @@
     </div>
 }
 
-@if (_message is not null)
-{
-    <div class="notice @(_messageIsError ? "notice--error" : "notice--ok")" role="@(_messageIsError ? "alert" : "status")">
-        @_message
-        @if (_offerRefresh)
-        {
-            <button type="button" class="button" @onclick="RefreshNow">Refresh now</button>
-        }
-    </div>
-}
 
 <form class="settings" @onsubmit="Save" @onsubmit:preventDefault>
     <fieldset>
@@ -157,7 +147,17 @@
     <div class="actions">
         <button type="submit" class="button" disabled="@(_saving || !RendererInfo.IsInteractive)">@(_saving ? "Checking…" : "Save")</button>
         <button type="button" class="button button--plain" disabled="@(!Dirty)" @onclick="Cancel">Cancel</button>
-    </div>
+    </div>    @* Beside Save, where the eye already is: at the top of a long page it went unseen. *@
+    @if (_message is not null)
+    {
+        <div class="notice save-message @(_messageIsError ? "notice--error" : "notice--ok")" role="@(_messageIsError ? "alert" : "status")">
+            @_message
+            @if (_offerRefresh)
+            {
+                <button type="button" class="button" @onclick="RefreshNow">Refresh now</button>
+            }
+        </div>
+    }
 </form>
 
 <SeenFilmsImport />
