@@ -19,6 +19,7 @@ public sealed class DataFolder
     public string CacheFolder => Path.Combine(Root, "cache");
     public string JustWatchCacheFile => Path.Combine(CacheFolder, "justwatch.json");
     public string ImdbCacheFile => Path.Combine(CacheFolder, "imdb-ids.json");
+    public string RatingCacheFile => Path.Combine(CacheFolder, "letterboxd-ratings.json");
     public string RunsFolder => Path.Combine(Root, "runs");
     public string ReportsFolder => Path.Combine(Root, "reports");
     public string LogsFolder => Path.Combine(Root, "logs");

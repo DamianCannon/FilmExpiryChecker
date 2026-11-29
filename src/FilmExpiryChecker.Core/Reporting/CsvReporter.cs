@@ -50,7 +50,11 @@ public class CsvReporter
                 ExpiryDate = r.ExpiryDisplay,
                 DaysRemaining = r.DaysLeftAt(now, zone)?.ToString() ?? "",
                 HowToWatch = r.HowToWatchDisplay,
-                RentOrBuy = r.RentOrBuyDisplay
+                RentOrBuy = r.RentOrBuyDisplay,
+                ImdbRating = r.ImdbScoreDisplay,
+                ImdbVotes = r.ImdbVotes?.ToString(CultureInfo.InvariantCulture) ?? "",
+                LetterboxdRating = r.LetterboxdRating?.ToString("0.00", CultureInfo.InvariantCulture) ?? "",
+                Imdb = r.ImdbUrl ?? ""
             });
             csv.NextRecord();
         }
@@ -67,5 +71,9 @@ public class CsvReporter
         public string DaysRemaining { get; set; } = string.Empty;
         public string HowToWatch { get; set; } = string.Empty;
         public string RentOrBuy { get; set; } = string.Empty;
+        public string ImdbRating { get; set; } = string.Empty;
+        public string ImdbVotes { get; set; } = string.Empty;
+        public string LetterboxdRating { get; set; } = string.Empty;
+        public string Imdb { get; set; } = string.Empty;
     }
 }

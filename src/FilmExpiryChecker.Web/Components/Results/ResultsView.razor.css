@@ -110,3 +110,8 @@ td a {
 }
 .badge.last-chance { background: #e63946; color: #fff; font-weight: 600; }
 .badge.stays { background: #e9ecef; color: #495057; }
+
+.rating { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th.rating abbr { text-decoration: none; }
+.order { margin-left: auto; font-size: 0.9rem; }
+.order select { margin-left: 0.4rem; }

@@ -64,9 +64,17 @@ public class TitleDetail
 
 public class Content
 {
+    public Scoring? Scoring { get; set; }
     public string Title { get; set; } = string.Empty;
     public int? OriginalReleaseYear { get; set; }
     public ExternalIds? ExternalIds { get; set; }
+}
+
+/// <summary>Ratings JustWatch gives with a title (#52). Votes come as a number that may have a fraction.</summary>
+public class Scoring
+{
+    public double? ImdbScore { get; set; }
+    public double? ImdbVotes { get; set; }
 }
 
 public class ExternalIds
@@ -106,6 +114,10 @@ public class CachedFilmData
 {
     public DateTime CachedAt { get; set; }
 
+    /// <summary>Written since JustWatch was asked for ratings (#52). An entry from before is looked up again once,
+    /// so every film gets its IMDb rating (and #48's matching) at the next refresh, not over a week.</summary>
+    public bool Scored { get; set; }
+
     /// <summary>Null means JustWatch returned no match for this film.</summary>
     public List<Offer>? Offers { get; set; }
 
@@ -114,7 +126,10 @@ public class CachedFilmData
 }
 
 /// <summary>The JustWatch title a watchlist film was matched to.</summary>
-public sealed record TitleMatch(string JustWatchId, string Title, int? Year);
+/// <param name="ImdbId">The title's IMDb ID, for a link (#52).</param>
+/// <param name="ImdbScore">Its IMDb rating out of 10, and how many votes, if JustWatch has them.</param>
+public sealed record TitleMatch(string JustWatchId, string Title, int? Year,
+    string? ImdbId = null, double? ImdbScore = null, int? ImdbVotes = null);
 
 /// <summary>A film looked up on JustWatch: its offers (null if no match) and what it was matched to.</summary>
 public sealed record FilmLookup(List<Offer>? Offers, TitleMatch? Match);

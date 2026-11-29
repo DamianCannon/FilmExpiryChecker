@@ -37,6 +37,26 @@ public class FilmResult
     /// <summary>Leaving every service of mine that has it: the last chance to watch it without paying more.</summary>
     public bool LastChance => Category == FilmCategory.LeavingSoonMyServices && StaysOn is null;
 
+    /// <summary>The film's IMDb ID, rating out of 10 and votes, from JustWatch; any may be missing (#52).</summary>
+    public string? ImdbId { get; set; }
+
+    public double? ImdbScore { get; set; }
+
+    public int? ImdbVotes { get; set; }
+
+    /// <summary>The film's Letterboxd average out of 5, and how many ratings it's from; missing for too few (#52).</summary>
+    public double? LetterboxdRating { get; set; }
+
+    public int? LetterboxdRatings { get; set; }
+
+    public string? ImdbUrl => ImdbId is null ? null : $"https://www.imdb.com/title/{ImdbId}/";
+
+    /// <summary>"8.4", or blank when there's no rating.</summary>
+    public string ImdbScoreDisplay => ImdbScore?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+    /// <summary>"4.61" as "4.6", or blank when there's no rating.</summary>
+    public string LetterboxdRatingDisplay => LetterboxdRating?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
     /// <summary>Earliest expiry across all relevant offers, if known.</summary>
     public DateTime? EarliestExpiry { get; set; }
 

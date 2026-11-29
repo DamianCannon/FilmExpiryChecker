@@ -100,7 +100,9 @@ public class JustWatchClient
         var (offers, node) = await FetchOffersFromApiAsync(film, ct);
         Fetched++;
         if (offers is null) FetchedNotFound++;
-        var match = node is null ? null : new TitleMatch(node.Id, node.Content?.Title ?? "", node.Content?.OriginalReleaseYear);
+        var match = node is null ? null : new TitleMatch(node.Id, node.Content?.Title ?? "", node.Content?.OriginalReleaseYear,
+            node.Content?.ExternalIds?.ImdbId, node.Content?.Scoring?.ImdbScore,
+            node.Content?.Scoring?.ImdbVotes is { } votes ? (int)Math.Round(votes) : null);
 
         // Only cache definite results — not nulls, so improved matching logic is retried next run
         if (offers is not null)
@@ -130,6 +132,10 @@ public class JustWatchClient
                             originalReleaseYear
                             externalIds {
                                 imdbId
+                            }
+                            scoring {
+                                imdbScore
+                                imdbVotes
                             }
                         }
                         offers(country: $country, platform: WEB) {

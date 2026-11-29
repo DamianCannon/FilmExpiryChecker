@@ -87,7 +87,7 @@ public class JustWatchCache
     {
         var now = _time.GetUtcNow().UtcDateTime;
         var age = now - entry.CachedAt;
-        if (age.TotalDays >= _expiryDays) return false;
+        if (age.TotalDays >= _expiryDays || !entry.Scored) return false;
 
         var offers = entry.Offers ?? [];
         if (offers.Any(o => o.ExpiryDate is { } last && last.Date <= now.Date)) return false;
@@ -102,7 +102,8 @@ public class JustWatchCache
         {
             CachedAt = _time.GetUtcNow().UtcDateTime,
             Offers = offers,
-            Match = match
+            Match = match,
+            Scored = true
         };
     }
 
