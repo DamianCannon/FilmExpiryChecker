@@ -44,4 +44,22 @@ public class CinemaSettings
     public string WeekdaysFrom { get; set; } = "19:00";
 
     public string WeekendsFrom { get; set; } = "00:00";
+
+    /// <summary>The family calendar's secret iCal address (#60). A secret: kept only here, never logged or shown.</summary>
+    public string CalendarAddress { get; set; } = string.Empty;
+
+    /// <summary>Time to get to and from the cinema, either side of a showing, that must be free too.</summary>
+    public int TravelMinutes { get; set; } = 30;
+
+    /// <summary>What to do with a showing that clashes with the calendar.</summary>
+    public ClashDisplay Clashes { get; set; } = ClashDisplay.Hide;
+}
+
+public enum ClashDisplay
+{
+    /// <summary>Leave it out.</summary>
+    Hide,
+
+    /// <summary>Show it greyed, with what it clashes with.</summary>
+    Grey,
 }

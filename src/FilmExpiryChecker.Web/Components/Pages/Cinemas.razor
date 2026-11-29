@@ -67,11 +67,21 @@
                 {
                     <li>
                         <span class="day">@day.ToString("ddd d MMM", CultureInfo.InvariantCulture)</span>
-                        @foreach (var s in showings)
+                        @foreach (var showing in showings)
                         {
-                            <a class="showing" href="@(s.BookingUrl ?? "#")" target="_blank" rel="noopener" title="Book at @s.Cinema">
-                                @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema@(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")
-                            </a>
+                            var s = showing.Screening;
+                            @if (showing.Clash is { } clash)
+                            {
+                                <span class="showing showing--clash" title="Clashes with @clash.What">
+                                    @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema: clashes with @clash.What
+                                </span>
+                            }
+                            else
+                            {
+                                <a class="showing" href="@(s.BookingUrl ?? "#")" target="_blank" rel="noopener" title="Book at @s.Cinema">
+                                    @s.Start.ToString("HH:mm", CultureInfo.InvariantCulture) @s.Cinema@(s.NotesOrNone.Count > 0 ? $" ({string.Join(", ", s.NotesOrNone)})" : "")
+                                </a>
+                            }
                         }
                     </li>
                 }
@@ -126,7 +136,7 @@ else
     }
 
     private void Plan() =>
-        _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, Current.Load().Cinemas, _order) : [];
+        _plan = Service.Latest is { } latest ? CinemaPlan.For(latest.Films.Worth, Current.Load().Cinemas, _order, latest.BusyOrNone) : [];
 
     private void OnChanged() => _ = InvokeAsync(() =>
     {
