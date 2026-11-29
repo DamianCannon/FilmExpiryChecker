@@ -1,3 +1,4 @@
+using FilmExpiryChecker.Cinemas;
 using Bunit;
 using FilmExpiryChecker.Config;
 using FilmExpiryChecker.JustWatch;
@@ -54,6 +55,8 @@ public class SettingsChangeSpecs
 public sealed class SettingsPageSpecs : IDisposable
 {
     private const int Netflix = 8, Disney = 337;
+    private const string CalendarAddress = "https://calendar.example.org/family/private-0123456789abcdef/basic.ics";
+    private const string NotACalendar = "https://calendar.example.org/family/private-fedcba9876543210/sign-in";
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 9, 0, 0, TimeSpan.Zero);
 
     private readonly TempFolder _temp = new();
@@ -71,6 +74,12 @@ public sealed class SettingsPageSpecs : IDisposable
         {
             var url = request.RequestUri!.ToString();
             var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? "";
+            if (body.Contains("GetPackages") && body.Contains("\"IE\""))
+                return FakeHttp.Json("""{"data":{"packages":[{"id":"p1","packageId":1,"clearName":"RTE Player","technicalName":"rteplayer","icon":""}]}}""");
+            if (url == CalendarAddress)
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(Fixture.Read("calendar-family.ics")) };
+            if (url == NotACalendar)
+                return FakeHttp.Html("<html><body>Sign in</body></html>");
             if (body.Contains("GetPackages"))
                 return FakeHttp.Json("""{"data":{"packages":[{"id":"p8","packageId":8,"clearName":"Netflix","technicalName":"netflix","icon":""},{"id":"p337","packageId":337,"clearName":"Disney Plus","technicalName":"disneyplus","icon":""}]}}""");
             if (url.StartsWith("https://letterboxd.com/example-user/") || url.StartsWith("https://letterboxd.com/new-fan/"))
@@ -84,6 +93,7 @@ public sealed class SettingsPageSpecs : IDisposable
         _context.Services.AddSingleton(_data);
         _context.Services.AddSingleton(new CurrentSettings(_data));
         _context.Services.AddSingleton(IdleCinemas.For(_data));
+        _context.Services.AddSingleton(new FamilyCalendar(new HttpClient(_network), new FixedClock(Now)));
         _context.Services.AddSingleton(new ServiceCatalog(new HttpClient(_network), _data, NullLoggerFactory.Instance));
         _context.Services.AddSingleton(_latest);
         _context.Services.AddSingleton<IRefreshStatus>(_refresh);
@@ -307,6 +317,93 @@ public sealed class SettingsPageSpecs : IDisposable
 
         Assert.DoesNotContain("You have changes that aren't saved.", page.Markup);
         Assert.EndsWith("/", navigation.Uri);
+    }
+
+    // ── Cancel, errors and the cinema fields (#79) ──────────────────────────────
+
+    [Fact]
+    public void Cancel_after_changing_country_shows_the_saved_countrys_services_again()
+    {
+        WithUser();   // GB, Netflix ticked
+        var page = Open();
+        page.Find("#region").Change("IE");
+        page.WaitForAssertion(() => Assert.Contains("not listed for Ireland", page.Find(".services").TextContent));
+
+        page.FindAll("button").Single(b => b.TextContent == "Cancel").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(new[] { "Netflix", "Disney Plus" }, ServiceNames(page)));
+        Assert.DoesNotContain("not listed", page.Find(".services").TextContent);
+    }
+
+    [Fact]
+    public void A_refused_save_is_announced_as_an_alert_and_a_good_one_as_a_status()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#soon").Change("0");
+        SaveOn(page);
+        Assert.Equal("alert", page.Find(".notice").GetAttribute("role"));
+
+        page.Find("#soon").Change("30");
+        SaveOn(page);
+        page.WaitForAssertion(() => Assert.Equal("status", page.Find(".notice").GetAttribute("role")));
+    }
+
+    [Fact]
+    public void An_empty_weekday_time_is_refused_and_not_saved()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#weekdays").Change("");
+        SaveOn(page);
+
+        Assert.Equal("Choose a time for weekday showings (00:00 means any time).", page.Find(".notice--error").TextContent.Trim());
+        Assert.Equal("19:00", Saved.Cinemas.WeekdaysFrom);
+    }
+
+    [Fact]
+    public void A_calendar_address_that_doesnt_give_a_calendar_is_refused_without_saying_the_address()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#calendar").Change(NotACalendar);
+        SaveOn(page);
+
+        var error = page.WaitForElement(".notice--error").TextContent;
+        Assert.StartsWith("That calendar couldn't be read (what it gave isn't a calendar).", error.Trim());
+        Assert.DoesNotContain("private-", error);
+        Assert.Equal("", Saved.Cinemas.CalendarAddress);
+    }
+
+    [Fact]
+    public void A_good_calendar_address_is_saved_and_says_how_many_busy_times_it_has()
+    {
+        WithUser();
+        var page = Open();
+        var expected = BusyTimes.Read(Fixture.Read("calendar-family.ics"), Now, Now + CinemaListings.Ahead).Count;
+
+        page.Find("#calendar").Change(CalendarAddress);
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Contains($"Calendar connected: {expected} busy times in the next two weeks.", page.Find(".notice--ok").TextContent));
+        Assert.Equal(CalendarAddress, Saved.Cinemas.CalendarAddress);
+        Assert.DoesNotContain("private-", page.Markup);
+        Assert.True(expected > 1);
+    }
+
+    [Fact]
+    public void The_command_line_report_choice_has_its_own_section()
+    {
+        WithUser();
+        var page = Open();
+
+        var commandLine = page.Find("fieldset.command-line");
+        Assert.Contains("FilmExpiryChecker.Cli", commandLine.TextContent);
+        Assert.Equal(2, commandLine.QuerySelectorAll("input[type=checkbox]").Length);
+        Assert.DoesNotContain(page.FindAll("fieldset"), f => f.QuerySelector("legend")!.TextContent == "Results" && f.TextContent.Contains("HTML"));
     }
 }
 

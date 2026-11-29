@@ -51,23 +51,9 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
     private async Task<(IReadOnlyList<BusyTime> Busy, CinemaProblem? Problem)> ReadCalendarAsync(string address, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(address)) return ([], null);
-        var log = loggers?.CreateLogger<CinemaSuggestions>();
-        var now = _time.GetUtcNow();
-        try
-        {
-            using var response = await http.GetAsync(address.Trim(), ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                log?.LogWarning("The calendar answered {Status}.", (int)response.StatusCode);
-                return ([], new CinemaProblem("Calendar", $"Your calendar couldn't be read (it answered {(int)response.StatusCode}), so clashes aren't checked. Check its address in Settings."));
-            }
-            return (BusyTimes.Read(await response.Content.ReadAsStringAsync(ct), now, now + CinemaListings.Ahead), null);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            // The exception's own message could carry the address: only its kind is logged.
-            log?.LogWarning("The calendar couldn't be read: {Kind}.", ex.GetType().Name);
-            return ([], new CinemaProblem("Calendar", "Your calendar couldn't be read, so clashes aren't checked. Check its address in Settings."));
-        }
+        var read = await new FamilyCalendar(http, _time, loggers?.CreateLogger<FamilyCalendar>()).ReadAsync(address, ct);
+        return read.Problem is { } reason
+            ? ([], new CinemaProblem("Calendar", $"Your calendar couldn't be read ({reason}), so clashes aren't checked. Check its address in Settings."))
+            : (read.Busy, null);
     }
 }

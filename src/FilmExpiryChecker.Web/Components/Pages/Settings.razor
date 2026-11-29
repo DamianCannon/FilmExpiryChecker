@@ -1,5 +1,6 @@
 @page "/settings"
 @using System.Text.Json
+@using FilmExpiryChecker.Cinemas
 @using FilmExpiryChecker.Config
 @using FilmExpiryChecker.Letterboxd
 @using FilmExpiryChecker.Web.Refresh
@@ -9,6 +10,7 @@
 @inject LatestResults Latest
 @inject IRefreshStatus Refresh
 @inject NavigationManager Navigation
+@inject FamilyCalendar Calendar
 
 <PageTitle>Film Expiry Checker — Settings</PageTitle>
 
@@ -36,7 +38,7 @@
 
 @if (_message is not null)
 {
-    <div class="notice @(_messageIsError ? "notice--error" : "notice--ok")" role="status">
+    <div class="notice @(_messageIsError ? "notice--error" : "notice--ok")" role="@(_messageIsError ? "alert" : "status")">
         @_message
         @if (_offerRefresh)
         {
@@ -107,10 +109,6 @@
         <label for="cache">Keep JustWatch's answers for</label>
         <span class="with-unit"><input id="cache" type="number" min="1" max="30" @bind="_edit.Cache.ExpiryDays" /> days</span>
         <p class="hint">Films checked more recently than this aren't looked up again, which makes a refresh quicker. Films on your services are always checked every 2 days, and any film is checked again once a leaving date arrives, so a new leaving date is never missed for long.</p>
-
-        <span class="label">Reports the command line writes</span>
-        <label class="inline"><input type="checkbox" @bind="_edit.Output.Html" /> HTML</label>
-        <label class="inline"><input type="checkbox" @bind="_edit.Output.Csv" /> CSV</label>
     </fieldset>
 
     <fieldset>
@@ -146,6 +144,14 @@
             <option value="@ClashDisplay.Hide">Leave them out</option>
             <option value="@ClashDisplay.Grey">Show them greyed, with the clash</option>
         </select>
+    </fieldset>
+
+    <fieldset class="command-line">
+        <legend>Command line</legend>
+        <span class="label">Reports <code>FilmExpiryChecker.Cli</code> writes</span>
+        <label class="inline"><input type="checkbox" @bind="_edit.Output.Html" /> HTML</label>
+        <label class="inline"><input type="checkbox" @bind="_edit.Output.Csv" /> CSV</label>
+        <p class="hint">Only for the command line. The app keeps its own history, and each result can be downloaded as CSV.</p>
     </fieldset>
 
     <div class="actions">
@@ -224,6 +230,13 @@
             problem = await CheckUsername(_edit.Letterboxd.Username.Trim());
             _saving = false;
         }
+        string? calendarNote = null;
+        if (problem is null && CalendarChanged)
+        {
+            _saving = true;
+            (problem, calendarNote) = await CheckCalendar(_edit.Cinemas.CalendarAddress);
+            _saving = false;
+        }
         if (problem is not null)
         {
             Say(problem, error: true);
@@ -250,12 +263,24 @@
                 Say("Saved. Your results have been regrouped with these settings.");
                 break;
             case SettingsEffect.UpdateCinemas:
-                Say("Saved. In cinemas is being updated with these settings.");
+                Say("Saved. In cinemas is being updated with these settings." + (calendarNote is null ? "" : " " + calendarNote));
                 break;
             default:
                 Say("Saved.");
                 break;
         }
+    }
+
+    private bool CalendarChanged =>
+        _edit.Cinemas.CalendarAddress.Length > 0 && _edit.Cinemas.CalendarAddress != _saved.Cinemas.CalendarAddress;
+
+    /// <summary>Tries a new calendar address before it's saved (#79). Neither message contains the address: it's a secret.</summary>
+    private async Task<(string? Problem, string? Note)> CheckCalendar(string address)
+    {
+        var read = await Calendar.ReadAsync(address);
+        return read.Problem is { } reason
+            ? ($"That calendar couldn't be read ({reason}). Copy Google's \"secret address in iCal format\" again. Nothing was saved.", null)
+            : (null, $"Calendar connected: {(read.Busy.Count == 1 ? "1 busy time" : $"{read.Busy.Count} busy times")} in the next two weeks.");
     }
 
     private bool UsernameChanged =>
@@ -268,6 +293,10 @@
         : s.Cache.ExpiryDays is < 1 or > 30 ? "Keep JustWatch's answers for between 1 and 30 days."
         : s.Cinemas.CurrentReleaseMonths is < 0 or > 120 ? "Leave out films released within 0 to 120 months."
         : s.Cinemas.TravelMinutes is < 0 or > 240 ? "Travel time must be between 0 and 240 minutes."
+        : !TimeOnly.TryParse(s.Cinemas.WeekdaysFrom, System.Globalization.CultureInfo.InvariantCulture, out _)
+            ? "Choose a time for weekday showings (00:00 means any time)."
+        : !TimeOnly.TryParse(s.Cinemas.WeekendsFrom, System.Globalization.CultureInfo.InvariantCulture, out _)
+            ? "Choose a time for weekend showings (00:00 means any time)."
         : s.Cinemas.CalendarAddress.Length > 0 && !s.Cinemas.CalendarAddress.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? "The calendar's address should start with https:// (Google calls it the \"secret address in iCal format\")."
         : null;
@@ -280,10 +309,13 @@
         _ => $"Couldn't reach Letterboxd to check \"{username}\". Check your internet connection and try again.",
     };
 
-    private void Cancel()
+    private async Task Cancel()
     {
+        var countryChanged = _edit.JustWatch.Region != _saved.JustWatch.Region;
         _edit = Clone(_saved);
         _message = null;
+        // The list shown was the other country's: show the saved country's again (#79).
+        if (countryChanged) await LoadServices();
     }
 
     private void RefreshNow()
