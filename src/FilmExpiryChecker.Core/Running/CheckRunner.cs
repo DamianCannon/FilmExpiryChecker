@@ -120,6 +120,9 @@ public sealed class CheckRunner(
 
         log.LogInformation("Total films in watchlist: {Count}", watchlist.Count);
 
+        // Films logged lately, from the public RSS feed, join the films seen (#54). Extra: never fails the run.
+        await AddRecentlySeen(scraper, settings.Letterboxd.Username, log, ct);
+
         // 2. The streaming services, for their names
         progress?.Report(new RunProgress(RunStep.FetchingServices));
         var services = await client.GetProvidersAsync(ct);
@@ -233,6 +236,25 @@ public sealed class CheckRunner(
             log.LogInformation("Tidied {Count} older runs, keeping the latest of each earlier week.", pruned.Count);
 
         return new RunResult { Outcome = RunOutcome.Completed, Films = run.Group(_time), ServiceCount = services.Count, Run = run };
+    }
+
+    private async Task AddRecentlySeen(LetterboxdScraper scraper, string username, ILogger log, CancellationToken ct)
+    {
+        var xml = await scraper.TryFetchFeedAsync(ct);
+        if (xml is null)
+        {
+            log.LogWarning("Couldn't read the Letterboxd RSS feed; films seen lately are added next time.");
+            return;
+        }
+        try
+        {
+            var added = new SeenFilmStore(data).AddFromFeed(LetterboxdFeed.Read(xml), username, _time.GetUtcNow());
+            if (added > 0) log.LogInformation("{Count} films seen lately added from the Letterboxd RSS feed.", added);
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            log.LogWarning("The Letterboxd RSS feed couldn't be read: {Message}", ex.Message);
+        }
     }
 
     /// <summary>

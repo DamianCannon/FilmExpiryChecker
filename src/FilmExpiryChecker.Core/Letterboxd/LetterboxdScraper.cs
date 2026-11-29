@@ -120,6 +120,13 @@ public class LetterboxdScraper
         return (page.Answered, page.ImdbId);
     }
 
+    /// <summary>The user's public RSS feed (latest diary entries, #54), or null if it couldn't be loaded.</summary>
+    public async Task<string?> TryFetchFeedAsync(CancellationToken ct = default)
+    {
+        var feed = await FetchAsync($"https://letterboxd.com/{_username}/rss/", ct);
+        return feed.Outcome == Fetched.Page ? feed.Html : null;
+    }
+
     /// <summary>
     /// What the app reads from a film's Letterboxd page: its IMDb ID and its average rating (#52). The average is
     /// in the page's JSON-LD; Letterboxd leaves it out for a film with too few ratings, so it can be null.

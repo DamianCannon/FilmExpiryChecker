@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trimmed from https://letterboxd.com/<user>/rss/ as fetched on 29 Nov 2026: three film entries and one list entry,
+     with the username replaced and reviews, ratings and likes left out (#54). -->
+<rss version="2.0" xmlns:letterboxd="https://letterboxd.com" xmlns:tmdb="https://themoviedb.org" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Letterboxd - example-user</title>
+    <link>https://letterboxd.com/example-user/</link>
+    <item>
+      <title>Stripes, 1981 - ★★½</title>
+      <link>https://letterboxd.com/example-user/film/stripes/</link>
+      <guid isPermaLink="false">letterboxd-review-1606668350</guid>
+      <pubDate>Sun, 29 Nov 2026 07:05:24 +1300</pubDate>
+      <letterboxd:watchedDate>2026-11-27</letterboxd:watchedDate>
+      <letterboxd:rewatch>No</letterboxd:rewatch>
+      <letterboxd:filmTitle>Stripes</letterboxd:filmTitle>
+      <letterboxd:filmYear>1981</letterboxd:filmYear>
+      <tmdb:movieId>10890</tmdb:movieId>
+      <dc:creator>example-user</dc:creator>
+    </item>
+    <item>
+      <title>Knocked Up, 2007 - ★★★</title>
+      <link>https://letterboxd.com/example-user/film/knocked-up/</link>
+      <guid isPermaLink="false">letterboxd-review-1604683422</guid>
+      <pubDate>Fri, 27 Nov 2026 20:36:19 +1300</pubDate>
+      <letterboxd:watchedDate>2026-11-25</letterboxd:watchedDate>
+      <letterboxd:rewatch>No</letterboxd:rewatch>
+      <letterboxd:filmTitle>Knocked Up</letterboxd:filmTitle>
+      <letterboxd:filmYear>2007</letterboxd:filmYear>
+      <tmdb:movieId>4964</tmdb:movieId>
+      <dc:creator>example-user</dc:creator>
+    </item>
+    <item>
+      <title>Nosferatu, 1922 - ★★★½</title>
+      <link>https://letterboxd.com/example-user/film/nosferatu/1/</link>
+      <guid isPermaLink="false">letterboxd-watch-1556238679</guid>
+      <pubDate>Tue, 27 Oct 2026 11:13:15 +1300</pubDate>
+      <letterboxd:watchedDate>2026-10-26</letterboxd:watchedDate>
+      <letterboxd:rewatch>Yes</letterboxd:rewatch>
+      <letterboxd:filmTitle>Nosferatu</letterboxd:filmTitle>
+      <letterboxd:filmYear>1922</letterboxd:filmYear>
+      <tmdb:movieId>653</tmdb:movieId>
+      <dc:creator>example-user</dc:creator>
+    </item>
+    <item>
+      <title>Show me the films</title>
+      <link>https://letterboxd.com/example-user/list/show-me-the-films/</link>
+      <guid isPermaLink="false">letterboxd-list-88141279</guid>
+      <pubDate>Thu, 1 Oct 2026 05:53:59 +1300</pubDate>
+      <dc:creator>example-user</dc:creator>
+    </item>
+  </channel>
+</rss>
