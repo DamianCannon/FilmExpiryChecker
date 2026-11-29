@@ -23,18 +23,20 @@ else
         <a href="download/@(_run.Id).csv" download>Download CSV</a>
     </div>
     <ResultsView Run="_run" MyServices="_settings.JustWatch.MyServices" ExpiringSoonDays="_settings.JustWatch.ExpiringSoonDays"
-                 CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" />
+                 CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" Previous="_previous" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
 
     private SavedRun? _run;
+    private SavedRun? _previous;
     private Config.AppSettings _settings = new();
 
     protected override void OnParametersSet()
     {
         _run = History.Load(Id);
+        _previous = _run is null ? null : History.Before(_run.Id);
         _settings = Current.Load();
     }
 

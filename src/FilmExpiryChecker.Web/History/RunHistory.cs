@@ -46,6 +46,9 @@ public sealed class RunHistory(DataFolder data, CurrentSettings settings, Latest
 
     public SavedRun? Load(string id) => Store.Load(id);
 
+    /// <summary>The saved run before this one, to compare with (#50).</summary>
+    public SavedRun? Before(string id) => Store.Before(id);
+
     /// <summary>The run's films grouped with the current settings, as the results page shows them.</summary>
     public List<FilmResult> Group(SavedRun run)
     {

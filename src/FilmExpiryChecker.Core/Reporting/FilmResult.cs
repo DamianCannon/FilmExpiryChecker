@@ -28,6 +28,15 @@ public class FilmResult
     /// <summary>Services where it can only be rented or bought.</summary>
     public List<ServiceOffer> RentOrBuyOffers { get; set; } = new();
 
+    /// <summary>
+    /// For a film leaving one of my services: another of mine (or a free one) that keeps it, so leaving one isn't
+    /// losing it. Null when it's leaving everywhere I can watch it: see <see cref="LastChance"/> (#50).
+    /// </summary>
+    public string? StaysOn { get; set; }
+
+    /// <summary>Leaving every service of mine that has it: the last chance to watch it without paying more.</summary>
+    public bool LastChance => Category == FilmCategory.LeavingSoonMyServices && StaysOn is null;
+
     /// <summary>Earliest expiry across all relevant offers, if known.</summary>
     public DateTime? EarliestExpiry { get; set; }
 

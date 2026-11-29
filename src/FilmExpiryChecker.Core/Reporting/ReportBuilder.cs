@@ -39,8 +39,10 @@ public class ReportBuilder
             results.Add(result);
         }
 
+        // Last chances lead the "leaving your services" group (#50).
         return results
             .OrderBy(r => r.Category)
+            .ThenBy(r => r.LastChance ? 0 : 1)
             .ThenBy(r => r.Category is FilmCategory.LeavingSoonMyServices or FilmCategory.LeavingSoonOtherServices
                 ? r.EarliestExpiry ?? DateTime.MaxValue
                 : (object)r.Film.Title)
@@ -119,6 +121,16 @@ public class ReportBuilder
         {
             result.Category = FilmCategory.LeavingSoonMyServices;
             result.EarliestExpiry = myLeaving.Min(o => o.ExpiryDate!.Value);
+            // Still somewhere of mine after the threshold? Prefer one I pay for, then one that never ends.
+            result.StaysOn = result.MyServiceOffers
+                .Where(o => !Leaving(o))
+                .OrderBy(o => o.Kind == OfferKind.Free ? 1 : 0)
+                .ThenBy(o => o.ExpiryDate is null ? 0 : 1)
+                .ThenBy(o => o.ServiceName, StringComparer.OrdinalIgnoreCase)
+                // "YouTube Free" says so already; "Tubi" doesn't.
+                .Select(o => o.Kind == OfferKind.Free && !o.ServiceName.Contains("free", StringComparison.OrdinalIgnoreCase)
+                    ? $"{o.ServiceName} (free)" : o.ServiceName)
+                .FirstOrDefault();
         }
         // 2. Staying on one of mine: nothing to lose, whatever services I don't have are doing.
         else if (result.MyServiceOffers.Count > 0)

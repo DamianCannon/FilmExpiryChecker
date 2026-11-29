@@ -8,6 +8,7 @@
 @inject IRefreshStatus Refresh
 @inject CurrentSettings Current
 @inject NavigationManager Navigation
+@inject FilmExpiryChecker.Web.History.RunHistory History
 
 <PageTitle>Film Expiry Checker</PageTitle>
 
@@ -18,7 +19,7 @@
 {
     <p class="downloads"><a href="download/latest.csv" download>Download these results as CSV</a></p>
     <ResultsView Run="_run" MyServices="_settings.JustWatch.MyServices" ExpiringSoonDays="_settings.JustWatch.ExpiringSoonDays"
-                 CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" />
+                 CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" Previous="_previous" />
 }
 else
 {
@@ -35,6 +36,7 @@ else
 
 @code {
     private SavedRun? _run;
+    private SavedRun? _previous;
     private Config.AppSettings _settings = new();
 
     protected override void OnInitialized()
@@ -56,6 +58,7 @@ else
     private void Load()
     {
         _run = Latest.Run;
+        _previous = _run is null ? null : History.Before(_run.Id);
         _settings = Current.Load();
     }
 

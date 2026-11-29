@@ -87,6 +87,7 @@ public sealed class SettingsPageSpecs : IDisposable
         _context.Services.AddSingleton(_latest);
         _context.Services.AddSingleton<IRefreshStatus>(_refresh);
         _context.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
+        _context.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();   // Home compares with the run before (#50)
     }
 
     public void Dispose()

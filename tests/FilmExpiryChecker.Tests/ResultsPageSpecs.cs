@@ -29,6 +29,7 @@ public sealed class ResultsPageSpecs : IDisposable
         _context.Services.AddSingleton(_data);
         _context.Services.AddSingleton(new FilmExpiryChecker.Web.Settings.CurrentSettings(_data));
         _context.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
+        _context.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();   // Home compares with the run before (#50)
         _context.Services.AddSingleton<IRefreshStatus>(new FakeRefreshStatus());
     }
 

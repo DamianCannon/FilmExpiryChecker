@@ -4,7 +4,8 @@ using FilmExpiryChecker.Running;
 namespace FilmExpiryChecker.Web.Refresh;
 
 /// <summary>How fresh the shown results are, in numbers: when they're from, how many films, how many leaving soon.</summary>
-public sealed record ResultsSummary(DateTimeOffset RanAt, int Films, int LeavingSoon);
+/// <param name="LastChances">Leaving every service of mine that has them (#50).</param>
+public sealed record ResultsSummary(DateTimeOffset RanAt, int Films, int LeavingSoon, int LastChances = 0);
 
 /// <summary>One line for the status bar, with what goes beside it.</summary>
 /// <param name="Progress">0–1 for a progress bar; null for no bar; <see cref="double.NaN"/> for one that just moves.</param>
@@ -24,7 +25,7 @@ public static class StatusText
         RefreshState.Running running => Running(running),
         RefreshState.Failed failed => Failed(failed, shown, now, zone),
         _ when shown is not null => new StatusLine(
-            $"Updated {When(shown.RanAt, now, zone)} · {Films(shown.Films)} · {shown.LeavingSoon} leaving soon"),
+            $"Updated {When(shown.RanAt, now, zone)} · {Films(shown.Films)} · {shown.LeavingSoon} leaving soon{LastChances(shown.LastChances)}"),
         _ when !usernameSet => new StatusLine("No results yet. Set your Letterboxd username in Settings.", PointToSettings: true),
         _ => new StatusLine("No results yet. Press Refresh to check your watchlist."),
     };
@@ -70,4 +71,11 @@ public static class StatusText
     private static string Time(DateTimeOffset local) => local.ToString("HH:mm", English);
 
     private static string Films(int count) => count == 1 ? "1 film" : $"{count} films";
+
+    private static string LastChances(int count) => count switch
+    {
+        0 => "",
+        1 => " (1 last chance)",
+        _ => $" ({count} last chances)",
+    };
 }
