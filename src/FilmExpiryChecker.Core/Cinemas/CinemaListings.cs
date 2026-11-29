@@ -20,7 +20,7 @@ public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFol
 {
     public static readonly TimeSpan Ahead = TimeSpan.FromDays(14);
 
-    /// <summary>The owner's five cinemas, all from Clusterflick; the Phoenix's own page if Clusterflick can't be read.</summary>
+    /// <summary>The owner's cinemas, all from Clusterflick; the Phoenix's own page if Clusterflick can't be read.</summary>
     public static IReadOnlyList<ICinemaListings> Nearby(HttpClient http) =>
         ClusterflickListings.Venues.Select(v => v.Cinema == "Phoenix"
                 ? (ICinemaListings)new WithFallback(new ClusterflickListings(http, v.Cinema, v.VenueId), new PhoenixListings(http))

@@ -13,7 +13,7 @@ public sealed class ClusterflickListings(HttpClient http, string cinema, string 
 {
     public const string Credit = "Listings from Clusterflick (clusterflick.com), CC BY 4.0.";
 
-    /// <summary>The five cinemas, by name and Clusterflick venue ID.</summary>
+    /// <summary>The owner's cinemas, by name and Clusterflick venue ID.</summary>
     public static readonly IReadOnlyList<(string Cinema, string VenueId)> Venues =
     [
         ("Phoenix", "phoenixcinema.co.uk"),
@@ -21,6 +21,7 @@ public sealed class ClusterflickListings(HttpClient http, string cinema, string 
         ("Picturehouse", "picturehouses.com-crouch-end"),
         ("Everyman", "everymancinema.com-muswell-hill"),
         ("Vue", "myvue.com-north-finchley"),
+        ("JW3", "jw3.org.uk"),
     ];
 
     /// <summary>Films and programmes of films; talks and TV aren't.</summary>

@@ -12,7 +12,7 @@
 
 <h1>In cinemas</h1>
 <p class="hint">
-    Older films you haven't seen, showing in the next two weeks at the Phoenix, ArtHouse, Picturehouse, Everyman and Vue,
+    Older films you haven't seen, showing in the next two weeks at @CinemaNames,
     at times that suit (@When). Change the times in <a href="settings">Settings</a>.
 </p>
 
@@ -153,6 +153,10 @@ else
             return $"weekdays {From(c.WeekdaysFrom)}, weekends {From(c.WeekendsFrom)}";
         }
     }
+
+    /// <summary>"the Phoenix, ArtHouse, … and JW3", from the list the listings are read from.</summary>
+    private static readonly string CinemaNames = string.Join(", ", ClusterflickListings.Venues.SkipLast(1).Select(v => v.Cinema == "Phoenix" ? "the Phoenix" : v.Cinema))
+        + " and " + ClusterflickListings.Venues[^1].Cinema;
 
     private static string Facts(CinemaFilm film) =>
         string.Join(" · ", new[] { film.Year?.ToString(CultureInfo.InvariantCulture), film.Screenings[0].RunningMinutes is { } m ? $"{m} min" : null }

@@ -14,7 +14,7 @@ public sealed record CinemaSuggestionsResult(WorthSeeingResult Films, IReadOnlyL
 }
 
 /// <summary>
-/// In cinemas, end to end (#58): read the five cinemas, group the screenings into films, look up the ones that could be
+/// In cinemas, end to end (#58): read the cinemas, group the screenings into films, look up the ones that could be
 /// suggested (older, identified films) on Letterboxd and JustWatch, and sort out the films already seen.
 /// </summary>
 public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProvider? time = null, ILoggerFactory? loggers = null,

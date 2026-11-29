@@ -3,7 +3,7 @@ using FilmExpiryChecker.Storage;
 
 namespace FilmExpiryChecker.Tests;
 
-/// <summary>The five cinemas' listings from Clusterflick, with the Phoenix's own page behind it (#56, #57).</summary>
+/// <summary>The cinemas' listings from Clusterflick, with the Phoenix's own page behind it (#56, #57).</summary>
 public sealed class ClusterflickSpecs : IDisposable
 {
     private static readonly DateTimeOffset From = new(2026, 11, 28, 0, 0, 0, TimeSpan.Zero);
@@ -101,18 +101,19 @@ public sealed class ClusterflickSpecs : IDisposable
         Assert.Throws<FormatException>(() => Read("{\"error\":\"not found\"}"));
     }
 
-    // ── The five together ───────────────────────────────────────────────────────
+    // ── All of them together ────────────────────────────────────────────────────
 
     [Fact]
-    public void All_five_cinemas_are_read_from_Clusterflick()
+    public void All_the_cinemas_are_read_from_Clusterflick()
     {
         var urls = CinemaListings.Nearby(new HttpClient())
             .Select(c => c is WithFallback ? "fallback" : ((ClusterflickListings)c).Url).ToList();
 
-        Assert.Equal(["Phoenix", "ArtHouse", "Picturehouse", "Everyman", "Vue"], CinemaListings.Nearby(new HttpClient()).Select(c => c.Cinema));
+        Assert.Equal(["Phoenix", "ArtHouse", "Picturehouse", "Everyman", "Vue", "JW3"], CinemaListings.Nearby(new HttpClient()).Select(c => c.Cinema));
         Assert.Contains("https://clusterflick.com/datasets/venues/picturehouses.com-crouch-end.json", urls);
         Assert.Contains("https://clusterflick.com/datasets/venues/everymancinema.com-muswell-hill.json", urls);
         Assert.Contains("https://clusterflick.com/datasets/venues/myvue.com-north-finchley.json", urls);
+        Assert.Contains("https://clusterflick.com/datasets/venues/jw3.org.uk.json", urls);
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public sealed class ClusterflickSpecs : IDisposable
 
         var week = await new CinemaListings(CinemaListings.Nearby(new HttpClient(http)), data, new FixedClock(From.AddHours(9))).ReadAsync();
 
-        Assert.Equal(["ArtHouse", "Picturehouse", "Everyman", "Vue"], week.Problems.Select(p => p.Cinema));
+        Assert.Equal(["ArtHouse", "Picturehouse", "Everyman", "Vue", "JW3"], week.Problems.Select(p => p.Cinema));
         Assert.All(week.Screenings, s => Assert.Equal("Phoenix", s.Cinema));
         Assert.NotEmpty(week.Screenings);
     }
