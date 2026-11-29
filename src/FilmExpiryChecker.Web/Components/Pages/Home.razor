@@ -25,7 +25,7 @@
     <ResultsView Run="_run" MyServices="_settings.JustWatch.MyServices" ExpiringSoonDays="_settings.JustWatch.ExpiringSoonDays"
                  CurrentUsername="@_settings.Letterboxd.Username" CurrentRegion="@_settings.JustWatch.Region" Previous="_previous"
                  InCinemas="InCinemas" Order="FilmExpiryChecker.Config.DisplaySettings.Parse(_settings.Display.ResultsOrder, FilmOrder.Usual)"
-                 OrderChanged="RememberOrder" />
+                 OrderChanged="RememberOrder" Folded="Folded" FoldedChanged="RememberFolded" />
 }
 else
 {
@@ -75,6 +75,14 @@ else
 
     /// <summary>Results opens with the order last chosen (#88).</summary>
     private void RememberOrder(FilmOrder order) => Current.Remember(d => d.ResultsOrder = order.ToString());
+
+    /// <summary>The Results groups folded away, as last left (#90); null for the usual ones.</summary>
+    private IReadOnlySet<FilmCategory>? Folded =>
+        _settings.Display.FoldedGroups?.Select(name => Enum.TryParse<FilmCategory>(name, out var c) ? c : (FilmCategory?)null)
+            .Where(c => c is not null).Select(c => c!.Value).ToHashSet();
+
+    private void RememberFolded(IReadOnlySet<FilmCategory> folded) =>
+        Current.Remember(d => d.FoldedGroups = folded.Select(c => c.ToString()).Order().ToList());
 
     private void Load()
     {

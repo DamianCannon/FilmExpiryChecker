@@ -14,6 +14,9 @@
     <span>Films on your watchlist: <strong>@_results.Count</strong></span>
     <span>On your services: <strong>@_onMine</strong></span>
     <span class="urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
+    <label class="filter">Find
+        <input type="search" placeholder="Film title" @bind="_filter" @bind:event="oninput" @bind:after="Regroup" />
+    </label>
     <label class="order">Order within groups
         <select @bind="_order" @bind:after="OrderPicked">
             <option value="@FilmOrder.Usual">Soonest first, then by title</option>
@@ -74,11 +77,20 @@
     </section>
 }
 
+@if (_filter.Trim().Length > 0 && _groups.Count == 0)
+{
+    <p class="no-match" role="status">No films match "@_filter.Trim()".</p>
+}
 @foreach (var group in _groups)
 {
     var look = GroupLook.Of(group.Key);
+    var category = group.Key;
     <section class="category @look.Css" @key="group.Key">
-        <h2><span class="group-icon" aria-hidden="true">@look.Icon</span> @group.First().CategoryDisplay <span class="count">(@Words.Count(group.Count(), "film"))</span></h2>
+        @* Folded or open as last left (#90); opened and closed here, so the choice can be remembered. *@
+        <details open="@(!IsFolded(category))">
+        <summary @onclick="() => ToggleFold(category)" @onclick:preventDefault>
+            <h2><span class="group-icon" aria-hidden="true">@look.Icon</span> @group.First().CategoryDisplay <span class="count">(@Words.Count(group.Count(), "film"))</span></h2>
+        </summary>
         <div class="table-scroll"><table>
             <thead>
                 <tr>
@@ -144,6 +156,7 @@
                 }
             </tbody>
         </table></div>
+        </details>
     </section>
 }
 
@@ -177,6 +190,7 @@
     protected override void OnInitialized()
     {
         if (Order is { } order) _order = order;
+        if (Folded is { } folded) _folded = folded.ToHashSet();
     }
 
     private async Task OrderPicked()
@@ -212,8 +226,36 @@
 
     private FilmOrder _order = FilmOrder.Usual;
 
-    private void Regroup() =>
-        _groups = FilmOrders.Within(_results, _order).GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
+    /// <summary>The groups, each with only the films whose titles match what's typed in Find (#90).</summary>
+    private void Regroup()
+    {
+        var find = Titles.ForSearch(_filter);
+        var shown = find.Length == 0 ? _results : _results.Where(r => Titles.ForSearch(r.Film.Title).Contains(find, StringComparison.Ordinal));
+        _groups = FilmOrders.Within(shown.ToList(), _order).GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
+    }
+
+    private string _filter = "";
+
+    /// <summary>The long groups few look through, folded until opened (#90).</summary>
+    public static readonly IReadOnlySet<FilmCategory> UsuallyFolded = new HashSet<FilmCategory> { FilmCategory.NotOnAnyService, FilmCategory.NotFoundOnJustWatch };
+
+    /// <summary>The groups folded away, as last left; <see cref="UsuallyFolded"/> if not given.</summary>
+    [Parameter] public IReadOnlySet<FilmCategory>? Folded { get; set; }
+
+    /// <summary>Told when a group is folded or opened, to remember it.</summary>
+    [Parameter] public EventCallback<IReadOnlySet<FilmCategory>> FoldedChanged { get; set; }
+
+    private HashSet<FilmCategory> _folded = new(UsuallyFolded);
+
+    /// <summary>While finding, every group with a match is open.</summary>
+    private bool IsFolded(FilmCategory category) => _filter.Trim().Length == 0 && _folded.Contains(category);
+
+    private async Task ToggleFold(FilmCategory category)
+    {
+        if (_filter.Trim().Length > 0) return;
+        if (!_folded.Remove(category)) _folded.Add(category);
+        await FoldedChanged.InvokeAsync(_folded.ToHashSet());
+    }
 
 
     private List<FilmResult> _results = new();
