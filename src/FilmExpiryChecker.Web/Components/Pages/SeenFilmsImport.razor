@@ -1,0 +1,75 @@
+@using FilmExpiryChecker.Letterboxd
+@using FilmExpiryChecker.Storage
+@using FilmExpiryChecker.Web.Settings
+@inject DataFolder Data
+@inject CurrentSettings Current
+@inject TimeProvider Time
+
+@* Films seen, for In cinemas (#54): imported from the Letterboxd export, with lately logged ones added from the
+   public RSS feed at each refresh. Separate from the settings form: an import takes effect at once. *@
+
+<section class="seen-films" aria-labelledby="seen-heading">
+    <h2 id="seen-heading">Films you've seen</h2>
+    <p class="seen-summary">@Summary</p>
+    <p class="hint">
+        So that <em>In cinemas</em> only suggests films you haven't seen: on Letterboxd, go to
+        Settings → Import &amp; Export → <strong>Export your data</strong>, then pick the ZIP it gives you here.
+        Films you log afterwards are added from your public RSS feed at each refresh; import again now and then to
+        catch films marked as watched without a diary entry.
+    </p>
+    <label class="button" for="seen-export">Import the Letterboxd export…</label>
+    <InputFile id="seen-export" class="visually-hidden" accept=".zip,.csv" OnChange="Import" />
+    @if (_message is not null)
+    {
+        <p class="notice @(_error ? "notice--error" : "notice--ok")" role="status">@_message</p>
+    }
+</section>
+
+@code {
+    /// <summary>The export ZIP holds reviews and lists too: room for a long-time member's.</summary>
+    public const long MaxExportBytes = 50 * 1024 * 1024;
+
+    private string? _message;
+    private bool _error;
+
+    private string Summary
+    {
+        get
+        {
+            var store = new SeenFilmStore(Data);
+            var count = store.Films.Count;
+            if (count == 0) return "None yet: import your Letterboxd export below.";
+            var imported = store.ExportImportedAt is { } at
+                ? $"export imported {TimeZoneInfo.ConvertTime(at, Time.LocalTimeZone).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+                : "no export imported yet";
+            return $"{count:N0} films known ({imported}).";
+        }
+    }
+
+    private async Task Import(InputFileChangeEventArgs e)
+    {
+        _error = false;
+        try
+        {
+            using var copy = new MemoryStream();
+            await using (var upload = e.File.OpenReadStream(MaxExportBytes))
+                await upload.CopyToAsync(copy);
+            copy.Position = 0;
+
+            var (films, exportUser) = LetterboxdExport.Read(copy, e.File.Name);
+            var username = Current.Load().Letterboxd.Username;
+            if (exportUser is not null && username.Length > 0 && !string.Equals(exportUser, username, StringComparison.OrdinalIgnoreCase))
+            {
+                (_message, _error) = ($"That export is {exportUser}'s, but your Letterboxd username here is {username}. Nothing was imported.", true);
+                return;
+            }
+
+            var added = new SeenFilmStore(Data).ImportExport(films, exportUser ?? username, Time.GetUtcNow());
+            _message = $"Imported {films.Count:N0} films seen ({added:N0} new).";
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or CsvHelper.CsvHelperException)
+        {
+            (_message, _error) = ($"That file couldn't be read: {ex.Message}", true);
+        }
+    }
+}

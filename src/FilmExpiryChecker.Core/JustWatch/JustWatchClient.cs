@@ -306,23 +306,7 @@ public class JustWatchClient
             }));
     }
 
-    private static string NormaliseTitle(string title)
-    {
-        var s = title.ToLowerInvariant()
-                     .Replace('–', '-')
-                     .Replace('—', '-')
-                     .Replace(":", "")
-                     .Replace("'", "")
-                     .Replace(",", "")
-                     .Replace("!", "")
-                     .Replace("?", "")
-                     .Replace(".", "")
-                     .Replace("  ", " ")
-                     .Trim();
-        if (s.StartsWith("the ")) s = s[4..];
-        else if (s.StartsWith("a ")) s = s[2..];
-        return s;
-    }
+    private static string NormaliseTitle(string title) => Titles.Normalise(title);
 
     // ── HTTP helper ───────────────────────────────────────────────────────────
 
