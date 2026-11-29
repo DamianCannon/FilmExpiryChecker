@@ -8,6 +8,7 @@ public class AppSettings
     public CacheSettings Cache { get; set; } = new();
     public OutputSettings Output { get; set; } = new();
     public CinemaSettings Cinemas { get; set; } = new();
+    public DisplaySettings Display { get; set; } = new();
 }
 
 public class LetterboxdSettings
@@ -32,6 +33,23 @@ public class OutputSettings
 {
     public bool Html { get; set; } = true;
     public bool Csv { get; set; } = true;
+}
+
+/// <summary>
+/// How the pages were last left, so they open the same way (#88): kept as names, so a value from an older or newer
+/// version that isn't known falls back to the usual order.
+/// </summary>
+public class DisplaySettings
+{
+    /// <summary>The order within each group on Results: Usual, Imdb or Letterboxd.</summary>
+    public string ResultsOrder { get; set; } = "Usual";
+
+    /// <summary>The order of the films on In cinemas: Rating or Soonest.</summary>
+    public string CinemasOrder { get; set; } = "Rating";
+
+    /// <summary>The named value, or <paramref name="usual"/> if it isn't one.</summary>
+    public static T Parse<T>(string name, T usual) where T : struct, Enum =>
+        Enum.TryParse<T>(name, ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : usual;
 }
 
 /// <summary>What In cinemas suggests (#58).</summary>

@@ -40,7 +40,7 @@
     <div class="cinema-bar">
         <span class="cinema-count">@Words.Count(_plan.Count, "film") to suggest</span>
         <label class="order">Order
-            <select @bind="_order" @bind:after="Plan">
+            <select @bind="_order" @bind:after="OrderPicked">
                 <option value="@CinemaOrder.Rating">Best rated first</option>
                 <option value="@CinemaOrder.Soonest">Soonest first</option>
             </select>
@@ -157,6 +157,8 @@ else
 
     protected override void OnInitialized()
     {
+        // Opens with the order last chosen (#88).
+        _order = FilmExpiryChecker.Config.DisplaySettings.Parse(Current.Load().Display.CinemasOrder, CinemaOrder.Rating);
         Plan();
         Service.Changed += OnChanged;
         Current.Changed += OnChanged;
@@ -203,6 +205,12 @@ else
     private string LastMonths => Current.Load().Cinemas.CurrentReleaseMonths is var m && m == 1 ? "month" : $"{m} months";
 
     private Task ReadAgain() => Service.ReadAsync(force: true);
+
+    private void OrderPicked()
+    {
+        Plan();
+        Current.Remember(d => d.CinemasOrder = _order.ToString());
+    }
 
     /// <summary>"today at 14:05", "yesterday at 21:30" or "on 27 Nov at 09:00", in the PC's time zone.</summary>
     private string ReadWhen(DateTimeOffset? at) => at is { } a ? Dates.When(a, Time.GetUtcNow(), Time.LocalTimeZone) : "";
