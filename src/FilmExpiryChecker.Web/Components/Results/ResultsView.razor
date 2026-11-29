@@ -76,33 +76,28 @@
 
 @foreach (var group in _groups)
 {
-    var look = Look(group.Key);
+    var look = GroupLook.Of(group.Key);
     <section class="category @look.Css" @key="group.Key">
         <h2><span class="group-icon" aria-hidden="true">@look.Icon</span> @group.First().CategoryDisplay <span class="count">(@Words.Count(group.Count(), "film"))</span></h2>
         <div class="table-scroll"><table>
             <thead>
                 <tr>
-                    <th>Title</th>
-                    <th>Year</th>
-                    @if (look.ShowExpiry)
+                    @foreach (var column in look.Columns)
                     {
-                        <th>Leaving</th>
-                        <th>Days left</th>
+                        @* The same columns as the HTML report's (#82). *@
+                        @if (column is "IMDb")
+                        {
+                            <th class="rating"><abbr title="IMDb rating out of 10">IMDb</abbr></th>
+                        }
+                        else if (column is "Letterboxd")
+                        {
+                            <th class="rating"><abbr title="Letterboxd average out of 5">Letterboxd</abbr></th>
+                        }
+                        else
+                        {
+                            <th>@column</th>
+                        }
                     }
-                    @if (look.ShowMine)
-                    {
-                        <th>Your services</th>
-                    }
-                    @if (look.ShowOther)
-                    {
-                        <th>Service</th>
-                    }
-                    @if (look.ShowRentOrBuy)
-                    {
-                        <th>Rent or buy from</th>
-                    }
-                    <th class="rating"><abbr title="IMDb rating out of 10">IMDb</abbr></th>
-                    <th class="rating"><abbr title="Letterboxd average out of 5">Letterboxd</abbr></th>
                 </tr>
             </thead>
             <tbody>
@@ -114,8 +109,8 @@
                         <td class="year">@film.Film.Year</td>
                         @if (look.ShowExpiry)
                         {
-                            <td class="@Urgency(days)">@film.ExpiryDisplay</td>
-                            <td class="@Urgency(days)">@(days switch { null => "", 0 => "last day", _ => $"{days}d" })</td>
+                            <td class="@GroupLook.Urgency(days)">@film.ExpiryDisplay</td>
+                            <td class="@GroupLook.Urgency(days)">@GroupLook.DaysLeft(days)</td>
                         }
                         @if (look.ShowMine)
                         {
@@ -214,16 +209,7 @@
             _results);
     }
 
-    /// <summary>14 days or fewer is urgent; 30 or fewer is soon.</summary>
-    public static string Urgency(int? days) => days switch
-    {
-        <= 14 => "expiry-urgent",
-        <= 30 => "expiry-soon",
-        _ => "expiry",
-    };
 
-
-    private sealed record Appearance(string Css, string Icon, bool ShowExpiry, bool ShowMine, bool ShowOther, bool ShowRentOrBuy = false);
 
     /// <summary>Each service with its kind's icon, the kind in words for screen readers and on hover, and its end date.</summary>
     private static RenderFragment Offers(IEnumerable<ServiceOffer> offers) => builder =>
@@ -252,14 +238,4 @@
         }
     };
 
-    private static Appearance Look(FilmCategory category) => category switch
-    {
-        FilmCategory.LeavingSoonMyServices => new("cat1", "🚨", true, true, false),
-        FilmCategory.LeavingSoonOtherServices => new("cat2", "⚠️", true, false, true),
-        FilmCategory.AvailableMyServices => new("cat3", "✅", false, true, false),
-        FilmCategory.AvailableOtherServices => new("cat4", "📺", false, false, true),
-        FilmCategory.RentOrBuyOnly => new("cat7", "💷", false, false, false, ShowRentOrBuy: true),
-        FilmCategory.NotOnAnyService => new("cat5", "❌", false, false, false),
-        _ => new("cat6", "❓", false, false, false),
-    };
 }
