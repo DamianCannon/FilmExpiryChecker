@@ -1,0 +1,14 @@
+.trial {
+    border: 1px solid #dee2e6;
+    border-left: 4px solid #457b9d;
+    border-radius: 6px;
+    padding: 0.5rem 1rem 0.75rem;
+    margin-bottom: 1rem;
+}
+.trial--urgent { border-left-color: #f4a261; }
+.trial h2 { font-size: 1.15rem; margin: 0.25rem 0; }
+.trial h3 { font-size: 0.95rem; margin: 0.75rem 0 0.25rem; }
+.trial ul { margin: 0; padding-left: 1.25rem; }
+.trial-summary { font-weight: 600; margin: 0.25rem 0; }
+.count { font-weight: normal; color: #6c757d; font-size: 0.9rem; }
+details { margin-top: 0.5rem; }
