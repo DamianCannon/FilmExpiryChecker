@@ -189,8 +189,8 @@ public sealed class ResultsPageSpecs : IDisposable
     {
         var view = View(Run(Now, Film("Leaving Mine", On(Netflix, Now.AddDays(10))), Film("Elsewhere", On(Disney))));
 
-        Assert.Equal(new[] { "Title", "Year", "Leaving", "Days left", "Your services" }, view.FindAll(".cat1 th").Select(h => h.TextContent));
-        Assert.Equal(new[] { "Title", "Year", "Service" }, view.FindAll(".cat4 th").Select(h => h.TextContent));
+        Assert.Equal(new[] { "Title", "Year", "Leaving", "Days left", "Your services", "IMDb", "Letterboxd" }, view.FindAll(".cat1 th").Select(h => h.TextContent));
+        Assert.Equal(new[] { "Title", "Year", "Service", "IMDb", "Letterboxd" }, view.FindAll(".cat4 th").Select(h => h.TextContent));
         Assert.Contains("Disney Plus", view.Find(".cat4 tbody tr").TextContent);
     }
 
@@ -213,7 +213,7 @@ public sealed class ResultsPageSpecs : IDisposable
         var view = View(Run(Now, Film("Rent Me", rent)));
 
         Assert.Contains("Rent or buy only", view.Find("h2").TextContent);
-        Assert.Equal(new[] { "Title", "Year", "Rent or buy from" }, view.FindAll("th").Select(h => h.TextContent));
+        Assert.Equal(new[] { "Title", "Year", "Rent or buy from", "IMDb", "Letterboxd" }, view.FindAll("th").Select(h => h.TextContent));
         Assert.Equal("Disney Plus (rent or buy)", view.Find(".offer").GetAttribute("title"));
         Assert.Contains("💷", view.Find(".offer").TextContent);
     }

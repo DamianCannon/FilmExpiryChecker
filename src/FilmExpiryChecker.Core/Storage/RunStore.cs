@@ -36,8 +36,20 @@ public sealed class SavedRun
         // A film saved twice (by an older version) is shown once, as first saved.
         var films = Films.DistinctBy(f => f.Film.FilmId).ToList();
         var offers = films.ToDictionary(f => f.Film.FilmId, f => f.Offers);
-        return new ReportBuilder(myServices, Services, expiringSoonDays, time)
+        var results = new ReportBuilder(myServices, Services, expiringSoonDays, time)
             .Build(films.Select(f => f.Film).ToList(), film => offers.GetValueOrDefault(film.FilmId));
+        // The ratings saved with each film go with it (#52).
+        var saved = films.ToDictionary(f => f.Film.FilmId);
+        foreach (var result in results)
+        {
+            var film = saved[result.Film.FilmId];
+            result.ImdbId = film.Match?.ImdbId;
+            result.ImdbScore = film.Match?.ImdbScore;
+            result.ImdbVotes = film.Match?.ImdbVotes;
+            result.LetterboxdRating = film.LetterboxdRating;
+            result.LetterboxdRatings = film.LetterboxdRatings;
+        }
+        return results;
     }
 }
 
@@ -51,6 +63,11 @@ public sealed class SavedFilm
     /// <summary>The JustWatch title the offers are from, so a wrong match can be seen (#48). Null for runs from
     /// before it was kept, and for films not found.</summary>
     public TitleMatch? Match { get; set; }
+
+    /// <summary>The film's Letterboxd average out of 5, and how many ratings it's from, when the run was saved (#52).</summary>
+    public double? LetterboxdRating { get; set; }
+
+    public int? LetterboxdRatings { get; set; }
 }
 
 /// <summary>A saved run's id and when it ran, without loading it.</summary>

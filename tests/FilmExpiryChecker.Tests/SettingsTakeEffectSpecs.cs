@@ -42,7 +42,24 @@ public sealed class SettingsTakeEffectSpecs : IDisposable
         Directory.CreateDirectory(Data.CacheFolder);
         File.WriteAllText(Data.JustWatchCacheFile, "{\"44542\":{\"CachedAt\":\"" + DateTime.UtcNow.ToString("o") + "\",\"Offers\":[]}}");
 
-        Assert.True(new JustWatchCache(Data.JustWatchCacheFile, 7, region: "GB").TryGet("44542", out _));
+        var cache = new JustWatchCache(Data.JustWatchCacheFile, 7, region: "GB");
+        cache.Save();
+
+        Assert.Contains("\"GB:44542\"", File.ReadAllText(Data.JustWatchCacheFile));
+    }
+
+    [Fact]
+    public void An_entry_written_before_ratings_were_asked_for_is_looked_up_again_once()
+    {
+        Directory.CreateDirectory(Data.CacheFolder);
+        File.WriteAllText(Data.JustWatchCacheFile, "{\"GB:1\":{\"CachedAt\":\"" + DateTime.UtcNow.ToString("o") + "\",\"Offers\":[]}}");
+        var before = new JustWatchCache(Data.JustWatchCacheFile, 7, region: "GB");
+
+        var due = !before.TryGet("1", out _);
+        before.Set("1", []);
+
+        Assert.True(due);
+        Assert.True(before.TryGet("1", out _));   // written again, with ratings: fresh
     }
 
     [Fact]

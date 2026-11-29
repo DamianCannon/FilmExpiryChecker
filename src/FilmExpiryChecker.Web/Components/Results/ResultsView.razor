@@ -14,6 +14,13 @@
     <span>Films on your watchlist: <strong>@_results.Count</strong></span>
     <span>On your services: <strong>@_onMine</strong></span>
     <span class="urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
+    <label class="order">Order within groups
+        <select @bind="_order" @bind:after="Regroup">
+            <option value="@FilmOrder.Usual">Soonest first, then by title</option>
+            <option value="@FilmOrder.Imdb">IMDb rating</option>
+            <option value="@FilmOrder.Letterboxd">Letterboxd rating</option>
+        </select>
+    </label>
 </div>
 
 @if (Previous is not null && _changes is { } changes)
@@ -94,6 +101,8 @@
                     {
                         <th>Rent or buy from</th>
                     }
+                    <th class="rating"><abbr title="IMDb rating out of 10">IMDb</abbr></th>
+                    <th class="rating"><abbr title="Letterboxd average out of 5">Letterboxd</abbr></th>
                 </tr>
             </thead>
             <tbody>
@@ -129,6 +138,13 @@
                         {
                             <td>@Offers(film.RentOrBuyOffers)</td>
                         }
+                        <td class="rating imdb">
+                            @if (film.ImdbUrl is { } imdb)
+                            {
+                                <a href="@imdb" target="_blank" rel="noopener" title="@Votes(film.ImdbVotes, "IMDb votes")">@(film.ImdbScore is null ? "IMDb" : film.ImdbScoreDisplay)</a>
+                            }
+                        </td>
+                        <td class="rating letterboxd" title="@Votes(film.LetterboxdRatings, "Letterboxd ratings")">@film.LetterboxdRatingDisplay</td>
                     </tr>
                 }
             </tbody>
@@ -179,6 +195,14 @@
         return $"{(username.Length == 0 ? "no username" : username)} in {country}";
     }
 
+    private FilmOrder _order = FilmOrder.Usual;
+
+    private void Regroup() =>
+        _groups = FilmOrders.Within(_results, _order).GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
+
+    private static string? Votes(int? n, string what) =>
+        n is { } count ? $"{count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} {what}" : null;
+
     private List<FilmResult> _results = new();
     private List<IGrouping<FilmCategory, FilmResult>> _groups = new();
     private DateTimeOffset _now;
@@ -188,7 +212,7 @@
     {
         _now = Time.GetUtcNow();
         _results = Run.Group(MyServices ?? Run.MyServices, ExpiringSoonDays ?? Run.ExpiringSoonDays, Time);
-        _groups = _results.GroupBy(r => r.Category).OrderBy(g => g.Key).ToList();
+        Regroup();
         _onMine = _results.Count(r => r.Category is FilmCategory.AvailableMyServices or FilmCategory.LeavingSoonMyServices);
         _leavingSoon = _results.Count(r => r.Category is FilmCategory.LeavingSoonMyServices or FilmCategory.LeavingSoonOtherServices);
         // The run before, grouped with the same settings but as it was when it ran (#50).

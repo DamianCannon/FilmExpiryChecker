@@ -467,11 +467,11 @@ public sealed class CheckRunnerSpecs : IDisposable
     [Fact]
     public async Task A_film_page_that_wont_load_isnt_remembered_as_having_no_IMDb_ID()
     {
-        // No title matches, so the IMDb ID is looked up; the first time the film page fails, the second it loads.
-        var filmPageTries = 0;
+        // No title matches, so the IMDb ID is looked up. One film's page never loads (it's asked again for its
+        // rating, #52, and fails again); the others load, with no IMDb link.
         FakeHttp Http() => Sites((request, body) =>
             request.RequestUri!.AbsolutePath.StartsWith("/film/")
-                ? (++filmPageTries == 1 ? throw new HttpRequestException("Connection reset.") : FakeHttp.Html("<p>no imdb link</p>"))
+                ? (request.RequestUri.AbsolutePath.Contains("kisapmata") ? throw new HttpRequestException("Connection reset.") : FakeHttp.Html("<p>no imdb link</p>"))
             : body.Contains("GetTitleOffers") ? FakeHttp.Json("""{"data":{"popularTitles":{"edges":[]}}}""")
             : null);
 
