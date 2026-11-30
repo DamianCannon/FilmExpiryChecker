@@ -41,8 +41,8 @@
         <span class="cinema-count">@Words.Count(_plan.Count, "film") to suggest</span>
         <label class="order">Order
             <select @bind="_order" @bind:after="OrderPicked">
+                <option value="@CinemaOrder.Soonest">Soonest first, then by title</option>
                 <option value="@CinemaOrder.Rating">Best rated first</option>
-                <option value="@CinemaOrder.Soonest">Soonest first</option>
             </select>
         </label>
     </div>
@@ -154,7 +154,7 @@ else
 <p class="credit">@ClusterflickListings.Credit</p>
 
 @code {
-    private CinemaOrder _order = CinemaOrder.Rating;
+    private CinemaOrder _order = CinemaOrder.Soonest;
     private IReadOnlyList<PlannedFilm> _plan = [];
     private IReadOnlyList<PlannedFilm> _watchlistPlan = [];
     private int _travelMinutes;
@@ -162,7 +162,7 @@ else
     protected override void OnInitialized()
     {
         // Opens with the order last chosen (#88).
-        _order = FilmExpiryChecker.Config.DisplaySettings.Parse(Current.Load().Display.CinemasOrder, CinemaOrder.Rating);
+        _order = FilmExpiryChecker.Config.DisplaySettings.Parse(Current.Load().Display.InCinemasOrder, CinemaOrder.Soonest);
         Plan();
         Service.Changed += OnChanged;
         Current.Changed += OnChanged;
@@ -214,7 +214,7 @@ else
     private void OrderPicked()
     {
         Plan();
-        Current.Remember(d => d.CinemasOrder = _order.ToString());
+        Current.Remember(d => d.InCinemasOrder = _order.ToString());
     }
 
     /// <summary>"today at 14:05", "yesterday at 21:30" or "on 27 Nov at 09:00", in the PC's time zone.</summary>

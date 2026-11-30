@@ -118,8 +118,8 @@ public sealed class InCinemasSpecs : IDisposable
     {
         var page = Page(Result());
 
-        Assert.Equal(["Best rated", "Soonest"], page.FindAll(".cinema-film h2 a").Select(a => a.TextContent));
-        var best = page.FindAll(".cinema-film")[0];
+        Assert.Equal(["Soonest", "Best rated"], page.FindAll(".cinema-film h2 a").Select(a => a.TextContent));   // soonest first, the usual
+        var best = page.FindAll(".cinema-film")[1];
         Assert.Equal("Letterboxd 4.4", best.QuerySelector(".rating-letterboxd")!.TextContent);
         Assert.Equal("Sat 5 Dec", best.QuerySelector(".day")!.TextContent);
         Assert.Contains("20:00 Phoenix", best.QuerySelector(".showing")!.TextContent);
@@ -149,13 +149,23 @@ public sealed class InCinemasSpecs : IDisposable
     }
 
     [Fact]
-    public void Choosing_soonest_first_reorders_the_films()
+    public void Choosing_best_rated_first_reorders_the_films()
     {
         var page = Page(Result());
 
-        page.Find(".order select").Change(CinemaOrder.Soonest.ToString());
+        page.Find(".order select").Change(CinemaOrder.Rating.ToString());
 
-        Assert.Equal(["Soonest", "Best rated"], page.FindAll(".cinema-film h2 a").Select(a => a.TextContent));
+        Assert.Equal(["Best rated", "Soonest"], page.FindAll(".cinema-film h2 a").Select(a => a.TextContent));
+    }
+
+    [Fact]
+    public void Soonest_first_is_the_usual_order_and_films_showing_at_the_same_time_go_by_title()
+    {
+        var zebra = Film("Zebra", 3.0, At(Monday(20, 0)));
+        var apple = Film("Apple", 4.0, At(Monday(20, 0)));
+
+        Assert.Equal(["Apple", "Zebra"], CinemaPlan.For([zebra, apple], Defaults, CinemaOrder.Soonest).Select(p => p.Film.Title));
+        Assert.Equal(CinemaOrder.Soonest, FilmExpiryChecker.Config.DisplaySettings.Parse(new FilmExpiryChecker.Config.AppSettings().Display.InCinemasOrder, CinemaOrder.Rating));
     }
 
     // ── Kept up to date ─────────────────────────────────────────────────────────

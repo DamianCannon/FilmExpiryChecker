@@ -23,6 +23,7 @@ internal static class Downloads
                 : Results.NotFound());
     }
 
+    /// <summary>With UTF-8's byte order mark first: without it Excel reads "—" as "â€”".</summary>
     private static IResult CsvFile(RunHistory history, Storage.SavedRun run) =>
-        Results.File(Encoding.UTF8.GetBytes(history.Csv(run)), "text/csv", $"film-expiry-{run.Id}.csv");
+        Results.File([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(history.Csv(run))], "text/csv; charset=utf-8", $"film-expiry-{run.Id}.csv");
 }

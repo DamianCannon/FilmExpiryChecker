@@ -75,12 +75,12 @@ public sealed class RememberedOrderSpecs : IDisposable
         using (var first = Context())
         {
             await first.Services.GetRequiredService<CinemaService>().ReadAsync();
-            first.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>().Find(".order select").Change(CinemaOrder.Soonest.ToString());
+            first.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>().Find(".order select").Change(CinemaOrder.Rating.ToString());
         }
 
         using var again = Context();
         await again.Services.GetRequiredService<CinemaService>().ReadAsync();
-        Assert.Equal("Soonest", again.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>().Find(".order select").GetAttribute("value"));
+        Assert.Equal("Rating", again.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>().Find(".order select").GetAttribute("value"));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class RememberedOrderSpecs : IDisposable
 
         using var context = Context();
         Assert.Equal("Usual", context.Render<Home>().Find(".order select").GetAttribute("value"));
-        Assert.Equal(CinemaOrder.Rating, DisplaySettings.Parse("", CinemaOrder.Rating));
+        Assert.Equal(CinemaOrder.Soonest, DisplaySettings.Parse("", CinemaOrder.Soonest));
         Assert.Equal(FilmOrder.Usual, DisplaySettings.Parse("99", FilmOrder.Usual));   // a number that isn't an order
     }
 

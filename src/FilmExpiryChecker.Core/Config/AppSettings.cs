@@ -44,8 +44,11 @@ public class DisplaySettings
     /// <summary>The order within each group on Results: Usual, Imdb or Letterboxd.</summary>
     public string ResultsOrder { get; set; } = "Usual";
 
-    /// <summary>The order of the films on In cinemas: Rating or Soonest.</summary>
-    public string CinemasOrder { get; set; } = "Rating";
+    /// <summary>
+    /// The order of the films on In cinemas: Soonest (the usual, as on Results) or Rating. Named afresh when Soonest
+    /// became the usual order, so the earlier default that every settings file saved ("Rating") isn't taken as a choice.
+    /// </summary>
+    public string InCinemasOrder { get; set; } = "Soonest";
 
     /// <summary>The Results groups folded away, by name (#90); null until one is opened or folded, for the usual ones.</summary>
     public List<string>? FoldedGroups { get; set; }

@@ -154,11 +154,22 @@ public class LetterboxdScraper
     private readonly record struct FetchResult(Fetched Outcome, string? Html, int? Status, Exception? Error);
 
     /// <summary>One request: the page, missing (404, or 403 as Letterboxd answers for an unknown user), or failed.</summary>
+    /// <summary>Whether a page is Cloudflare's bot check ("Just a moment…") rather than Letterboxd's own.</summary>
+    private static bool IsBotCheck(string html) =>
+        html.Contains("challenge-platform", StringComparison.Ordinal) || html.Contains("<title>Just a moment", StringComparison.Ordinal);
+
     private async Task<FetchResult> FetchAsync(string url, CancellationToken ct)
     {
         try
         {
             var response = await _http.GetAsync(url, ct);
+            // Cloudflare's "Just a moment…" check also answers 403. It isn't an answer about the page: remembered as
+            // "no such page", a film would go without its score and IMDb ID for a month. It's a failure, tried again.
+            if (response.StatusCode is System.Net.HttpStatusCode.Forbidden && IsBotCheck(await response.Content.ReadAsStringAsync(ct)))
+            {
+                _logger.LogWarning("{Url} answered with Cloudflare's check, not the page; it's tried again next time.", url);
+                return new(Fetched.Failed, null, (int)response.StatusCode, null);
+            }
             if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
             {
                 _logger.LogInformation("{Url} answered {Status}.", url, (int)response.StatusCode);
