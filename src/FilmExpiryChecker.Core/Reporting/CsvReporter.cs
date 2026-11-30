@@ -13,7 +13,12 @@ public class CsvReporter
         var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HHmm");
         var path = Path.Combine(outputDir, $"film-expiry-{timestamp}.csv");
 
-        Storage.SafeFile.Write(path, stream => WriteTo(stream, results, DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+        // With UTF-8's byte order mark first: without it Excel reads "—" as "â€”".
+        Storage.SafeFile.Write(path, stream =>
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetPreamble());
+            WriteTo(stream, results, DateTimeOffset.UtcNow, TimeZoneInfo.Local);
+        });
         return path;
     }
 

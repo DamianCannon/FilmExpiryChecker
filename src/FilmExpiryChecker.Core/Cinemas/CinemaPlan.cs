@@ -9,7 +9,7 @@ public enum CinemaOrder
     /// <summary>Best rated first: Letterboxd's average, then IMDb's.</summary>
     Rating,
 
-    /// <summary>The soonest showing that suits first.</summary>
+    /// <summary>The soonest showing that suits first, then by title: the usual order (as on Results).</summary>
     Soonest,
 }
 
@@ -50,7 +50,7 @@ public static class CinemaPlan
                 .ToList()))
             .Where(p => p.Days.Count > 0);
         return (order == CinemaOrder.Soonest
-                ? planned.OrderBy(p => p.First.Start)
+                ? planned.OrderBy(p => p.First.Start).ThenBy(p => p.Film.Title, StringComparer.OrdinalIgnoreCase)
                 : planned.OrderByDescending(p => p.Film.Details?.LetterboxdRating ?? -1)
                          .ThenByDescending(p => p.Film.Details?.ImdbScore ?? -1)
                          .ThenBy(p => p.First.Start))
