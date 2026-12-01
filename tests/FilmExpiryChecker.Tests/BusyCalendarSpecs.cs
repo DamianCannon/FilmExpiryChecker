@@ -217,7 +217,7 @@ public sealed class BusyCalendarSpecs : IDisposable
         _context.Services.AddSingleton<TimeProvider>(new FixedClock(From));
         _context.Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Static", isInteractive: false));
 
-        var page = _context.Render<FilmExpiryChecker.Web.Components.Pages.Settings>();
+        var page = _context.Render<WithPageActions<FilmExpiryChecker.Web.Components.Pages.Settings>>();
 
         Assert.Contains("A calendar is connected.", page.Find(".calendar-connected").TextContent);
         Assert.DoesNotContain("private-0123456789", page.Markup);

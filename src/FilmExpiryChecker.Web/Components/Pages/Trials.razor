@@ -25,7 +25,18 @@ else
     @foreach (var option in _options)
     {
         <section class="trial @(option.Leaving.Count > 0 ? "trial--urgent" : "")" @key="option.PackageId">
-            <h2>@option.Service <span class="count">(@Words.Count(option.Films, "film"))</span></h2>
+            <h2>
+                @if (_sites.GetValueOrDefault(option.PackageId) is { } site)
+                {
+                    <a href="@site" target="_blank" rel="noopener" title="Open @option.Service's site to look for these films and its offers">@option.Service</a>
+                }
+                else
+                {
+                    @option.Service
+                }
+                @* The space inside: whitespace alone between the name and the count would be trimmed away. *@
+                <span class="count"> (@Words.Count(option.Films, "film"))</span>
+            </h2>
             <p class="trial-summary">@option.Summary</p>
             @if (option.Leaving.Count > 0)
             {
@@ -65,6 +76,7 @@ else
 
 @code {
     private IReadOnlyList<TrialOption>? _options;
+    private Dictionary<int, string> _sites = [];
 
     protected override void OnInitialized()
     {
@@ -81,6 +93,11 @@ else
             _options = null;
             return;
         }
+        _sites = run.Services
+            .Select(s => (s.PackageId, Site: ServiceSite.For(s, run.Region)))
+            .Where(s => s.Site is not null)
+            .DistinctBy(s => s.PackageId)
+            .ToDictionary(s => s.PackageId, s => s.Site!);
         var settings = Current.Load();
         var days = settings.JustWatch.ExpiringSoonDays;
         var results = run.Group(settings.JustWatch.MyServices, days, Time);

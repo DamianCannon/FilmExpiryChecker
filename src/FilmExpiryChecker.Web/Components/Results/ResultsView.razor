@@ -29,7 +29,7 @@
 @if (Previous is not null && _changes is { } changes)
 {
     <section class="since" aria-labelledby="since-heading">
-        <h2 id="since-heading">Since @Web.Refresh.StatusText.When(Previous.RanAt, _now, Time.LocalTimeZone)</h2>
+        <h2 id="since-heading">Since @Dates.RelativeDay(Previous.RanAt, _now, Time.LocalTimeZone) at @Dates.Time(TimeZoneInfo.ConvertTime(Previous.RanAt, Time.LocalTimeZone))</h2>
         @if (!changes.Any)
         {
             <p class="since-none">Nothing has changed on your services.</p>

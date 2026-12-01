@@ -194,7 +194,7 @@ public sealed class SinceLastRunSpecs : IDisposable
 
         var panel = View(context, now, before).Find(".since");
 
-        Assert.Equal("Since on 21 Nov at 09:00", panel.QuerySelector("h2")!.TextContent);
+        Assert.Equal("Since 21 Nov at 09:00", panel.QuerySelector("h2")!.TextContent);
         Assert.Contains("Heat (2000) — leaving 08 Dec 2026, last chance", panel.TextContent);
         Assert.Contains("Ran (2000) — was on Netflix; still on Disney Plus", panel.TextContent);
         Assert.Contains("Alien (2000) — on MUBI", panel.TextContent);
