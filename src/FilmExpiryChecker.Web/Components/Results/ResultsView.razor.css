@@ -89,7 +89,8 @@ td a {
     margin-bottom: 1.5rem;
     background: var(--panel);
 }
-.since h2 { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; }
+/* Not a group's coloured bar: no padding, so it lines up with the headings under it. */
+.since h2 { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; padding: 0; }
 .since h3 { font-size: 0.95rem; margin: 0.75rem 0 0.25rem; }
 .since ul { margin: 0; padding-left: 1.25rem; }
 .since-leaving, .since-lost { color: var(--red-dark); }

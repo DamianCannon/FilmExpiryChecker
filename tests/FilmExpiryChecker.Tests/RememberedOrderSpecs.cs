@@ -102,10 +102,10 @@ public sealed class RememberedOrderSpecs : IDisposable
             services.AddSingleton(new ServiceCatalog(new HttpClient(new FakeHttp(_ => FakeHttp.NotFound())), _data, NullLoggerFactory.Instance));
             services.AddSingleton(new FamilyCalendar(new HttpClient(new FakeHttp(_ => FakeHttp.NotFound()))));
         });
-        var settings = context.Render<Settings>();
+        var settings = context.Render<WithPageActions<Settings>>();
 
         _current.Remember(d => d.ResultsOrder = "Letterboxd");   // chosen on Results meanwhile
-        settings.Find("#cache").Change("3");
+        settings.Find("#cache").Input("3");
         settings.Find("form").Submit();
 
         settings.WaitForAssertion(() => Assert.Equal(3, _current.Load().Cache.ExpiryDays));

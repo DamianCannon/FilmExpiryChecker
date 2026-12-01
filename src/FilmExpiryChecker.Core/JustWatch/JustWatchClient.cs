@@ -57,7 +57,44 @@ public class JustWatchClient
             catch (HttpRequestException) { }
         }
 
+        foreach (var site in await FetchSitesAsync(ct))
+            if (byId.TryGetValue(site.PackageId, out var package))
+                (package.Slug, package.SiteUrl) = (site.Slug, site.SiteUrl);
+
         return byId.Values.ToList();
+    }
+
+    /// <summary>
+    /// Each service's slug and own website (so Trials can link to it). Asked for apart from the list, so that if
+    /// JustWatch stops answering this the services still load, only without links.
+    /// </summary>
+    private async Task<List<PackageSite>> FetchSitesAsync(CancellationToken ct)
+    {
+        var request = new GraphQlRequest
+        {
+            Query = """
+                query GetPackagesWithSites($country: Country!) {
+                    packages(country: $country, platform: WEB) {
+                        packageId
+                        slug
+                        planOffers(country: $country, platform: WEB) {
+                            title
+                            standardWebURL
+                        }
+                    }
+                }
+                """,
+            Variables = new { country = _region }
+        };
+        try
+        {
+            return (await PostAsync<PackageSitesResponse>(request, ct))?.Data?.Packages ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _logger.LogWarning(ex, "Couldn't read the services' websites from JustWatch.");
+            return [];
+        }
     }
 
     private async Task<List<Package>> FetchProvidersByPlatformAsync(string platform, CancellationToken ct)

@@ -27,6 +27,43 @@ public class Package
     public string ClearName { get; set; } = string.Empty;
     public string TechnicalName { get; set; } = string.Empty;
     public string Icon { get; set; } = string.Empty;
+
+    /// <summary>JustWatch's name for the service in its addresses, e.g. "curzon-home-cinema".</summary>
+    public string Slug { get; set; } = string.Empty;
+
+    /// <summary>The service's own page for joining, a trial's if there is one; empty if JustWatch gives none.</summary>
+    public string SiteUrl { get; set; } = string.Empty;
+}
+
+/// <summary>Each service's address and its plans (one request for them all), read after the list.</summary>
+public class PackageSitesResponse
+{
+    public PackageSitesData? Data { get; set; }
+}
+
+public class PackageSitesData
+{
+    public List<PackageSite> Packages { get; set; } = new();
+}
+
+public class PackageSite
+{
+    public int PackageId { get; set; }
+    public string Slug { get; set; } = string.Empty;
+    public List<PlanOffer>? PlanOffers { get; set; }
+
+    /// <summary>The page a trial starts from if a plan is a trial, else the first plan's page; empty if none.</summary>
+    public string SiteUrl =>
+        (PlanOffers ?? []).Where(p => !string.IsNullOrWhiteSpace(p.StandardWebUrl))
+            .OrderByDescending(p => p.Title.Contains("trial", StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.StandardWebUrl!)
+            .FirstOrDefault() ?? string.Empty;
+}
+
+public class PlanOffer
+{
+    public string Title { get; set; } = string.Empty;
+    public string? StandardWebUrl { get; set; }
 }
 
 // ── Film lookup response ──────────────────────────────────────────────────────

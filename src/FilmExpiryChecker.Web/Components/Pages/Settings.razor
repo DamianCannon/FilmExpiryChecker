@@ -27,17 +27,40 @@
     </div>
 }
 
-@if (_leavingTo is not null)
-{
-    <div class="notice notice--warn" role="alert">
-        You have changes that aren't saved.
-        <button type="button" class="button" @onclick="LeaveWithoutSaving">Leave without saving</button>
-        <button type="button" class="button button--plain" @onclick="() => _leavingTo = null">Stay</button>
+@* Save, Cancel and what they say stay in view at the foot of the window, however far the page is scrolled. *@
+<SectionContent SectionName="@PageActions.Section">
+    <div class="settings-bar">
+        @if (_leavingTo is not null)
+        {
+            <div class="notice notice--warn" role="alert">
+                You have changes that aren't saved.
+                <button type="button" class="button" @onclick="LeaveWithoutSaving">Leave without saving</button>
+                <button type="button" class="button button--plain" @onclick="() => _leavingTo = null">Stay</button>
+            </div>
+        }
+        @if (_message is not null)
+        {
+            <div class="notice save-message @(_messageIsError ? "notice--error" : "notice--ok")" role="@(_messageIsError ? "alert" : "status")">
+                @_message
+                @if (_offerRefresh)
+                {
+                    <button type="button" class="button" @onclick="RefreshNow">Refresh now</button>
+                }
+            </div>
+        }
+        <div class="actions">
+            @* Only when there's something to save or undo. *@
+            <button type="submit" form="settings-form" class="button" disabled="@(_saving || !Dirty || !RendererInfo.IsInteractive)">@(_saving ? "Checking…" : "Save")</button>
+            <button type="button" class="button button--plain" disabled="@(_saving || !Dirty)" @onclick="Cancel">Cancel</button>
+            @if (Dirty && !_saving)
+            {
+                <span class="unsaved">Changes not saved yet</span>
+            }
+        </div>
     </div>
-}
+</SectionContent>
 
-
-<form class="settings" @onsubmit="Save" @onsubmit:preventDefault>
+<form id="settings-form" class="settings" @onsubmit="Save" @onsubmit:preventDefault>
     <fieldset>
         <legend>Letterboxd</legend>
         <label for="username">Your Letterboxd username</label>
@@ -94,24 +117,24 @@
     <fieldset>
         <legend>Results</legend>
         <label for="soon">Count films as leaving soon when they leave within</label>
-        <span class="with-unit"><input id="soon" type="number" min="1" max="365" @bind="_edit.JustWatch.ExpiringSoonDays" /> days</span>
+        <span class="with-unit"><input id="soon" type="number" min="1" max="365" @bind="_edit.JustWatch.ExpiringSoonDays" @bind:event="oninput" /> days</span>
 
         <label for="cache">Keep JustWatch's answers for</label>
-        <span class="with-unit"><input id="cache" type="number" min="1" max="30" @bind="_edit.Cache.ExpiryDays" /> days</span>
+        <span class="with-unit"><input id="cache" type="number" min="1" max="30" @bind="_edit.Cache.ExpiryDays" @bind:event="oninput" /> days</span>
         <p class="hint">Films checked more recently than this aren't looked up again, which makes a refresh quicker. Films on your services are always checked every 2 days, and any film is checked again once a leaving date arrives, so a new leaving date is never missed for long.</p>
     </fieldset>
 
     <fieldset>
         <legend>In cinemas</legend>
         <label for="current">Leave out films released within the last</label>
-        <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" /> months</span>
+        <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" @bind:event="oninput" /> months</span>
         <p class="hint">So that In cinemas suggests older films showing again, not this year's releases. Films you've seen are always left out.</p>
 
         <label for="weekdays">On weekdays, showings starting from</label>
-        <input id="weekdays" type="time" value="@_edit.Cinemas.WeekdaysFrom" @onchange="SetWeekdaysFrom" />
+        <input id="weekdays" type="time" value="@_edit.Cinemas.WeekdaysFrom" @oninput="SetWeekdaysFrom" />
 
         <label for="weekends">At weekends, showings starting from</label>
-        <input id="weekends" type="time" value="@_edit.Cinemas.WeekendsFrom" @onchange="SetWeekendsFrom" />
+        <input id="weekends" type="time" value="@_edit.Cinemas.WeekendsFrom" @oninput="SetWeekendsFrom" />
         <p class="hint">00:00 means any time.</p>
 
         <label for="calendar">Family calendar, to skip times you're busy</label>
@@ -122,12 +145,12 @@
             </p>
         }
         @* A secret: the saved address is never put back into the page. Pasting a new one replaces it. *@
-        <input id="calendar" type="password" autocomplete="off" spellcheck="false" value="" @onchange="SetCalendar"
+        <input id="calendar" type="password" autocomplete="off" spellcheck="false" value="" @oninput="SetCalendar"
                placeholder="@(_edit.Cinemas.CalendarAddress.Length > 0 ? "Paste a new address to replace it" : "https://calendar.google.com/calendar/ical/…/basic.ics")" />
         <p class="hint">In Google Calendar: Settings → your calendar → <em>Secret address in iCal format</em>. It's kept only on this PC, and only read.</p>
 
         <label for="travel">Time to get there and back, either side of a showing</label>
-        <span class="with-unit"><input id="travel" type="number" min="0" max="240" @bind="_edit.Cinemas.TravelMinutes" /> minutes</span>
+        <span class="with-unit"><input id="travel" type="number" min="0" max="240" @bind="_edit.Cinemas.TravelMinutes" @bind:event="oninput" /> minutes</span>
 
         <label for="clashes">Showings that clash with the calendar</label>
         <select id="clashes" @bind="_edit.Cinemas.Clashes">
@@ -143,21 +166,6 @@
         <label class="inline"><input type="checkbox" @bind="_edit.Output.Csv" /> CSV</label>
         <p class="hint">Only for the command line. The app keeps its own history, and each result can be downloaded as CSV.</p>
     </fieldset>
-
-    <div class="actions">
-        <button type="submit" class="button" disabled="@(_saving || !RendererInfo.IsInteractive)">@(_saving ? "Checking…" : "Save")</button>
-        <button type="button" class="button button--plain" disabled="@(!Dirty)" @onclick="Cancel">Cancel</button>
-    </div>    @* Beside Save, where the eye already is: at the top of a long page it went unseen. *@
-    @if (_message is not null)
-    {
-        <div class="notice save-message @(_messageIsError ? "notice--error" : "notice--ok")" role="@(_messageIsError ? "alert" : "status")">
-            @_message
-            @if (_offerRefresh)
-            {
-                <button type="button" class="button" @onclick="RefreshNow">Refresh now</button>
-            }
-        </div>
-    }
 </form>
 
 <SeenFilmsImport />

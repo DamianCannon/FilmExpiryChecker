@@ -117,19 +117,19 @@ public sealed class SettingsPageSpecs : IDisposable
         SettingsStore.Save(_data.SettingsFile, settings);
     }
 
-    private IRenderedComponent<Settings> Open()
+    private IRenderedComponent<WithPageActions<Settings>> Open()
     {
         _context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         _context.Services.GetRequiredService<NavigationManager>().NavigateTo("settings");
-        var page = _context.Render<Settings>();
+        var page = _context.Render<WithPageActions<Settings>>();
         page.WaitForState(() => page.FindAll("label.service").Count == 2);
         return page;
     }
 
-    private static void Tick(IRenderedComponent<Settings> page, string service, bool ticked) =>
+    private static void Tick(IRenderedComponent<WithPageActions<Settings>> page, string service, bool ticked) =>
         page.FindAll("label.service").Single(l => l.TextContent.Contains(service)).QuerySelector("input")!.Change(ticked);
 
-    private static void SaveOn(IRenderedComponent<Settings> page) => page.Find("form").Submit();
+    private static void SaveOn(IRenderedComponent<WithPageActions<Settings>> page) => page.Find("form").Submit();
 
     // ── Regrouping without fetching ─────────────────────────────────────────────
 
@@ -162,7 +162,7 @@ public sealed class SettingsPageSpecs : IDisposable
 
     // ── The order of the services (#39) ─────────────────────────────────────────
 
-    private static string[] ServiceNames(IRenderedComponent<Settings> page) =>
+    private static string[] ServiceNames(IRenderedComponent<WithPageActions<Settings>> page) =>
         page.FindAll("label.service").Select(l => l.TextContent.Trim()).ToArray();
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class SettingsPageSpecs : IDisposable
         WithUser();
         var page = Open();
 
-        page.Find("#soon").Change("0");
+        page.Find("#soon").Input("0");
         SaveOn(page);
 
         page.WaitForAssertion(() => Assert.Contains("between 1 and 365", page.Find(".notice--error").TextContent));
@@ -302,7 +302,7 @@ public sealed class SettingsPageSpecs : IDisposable
 
         await page.InvokeAsync(() => navigation.NavigateTo("/"));
 
-        page.WaitForAssertion(() => Assert.Contains("You have changes that aren't saved.", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("You have changes that aren't saved.", page.Find("footer .settings-bar").TextContent));   // in view
         Assert.EndsWith("/settings", navigation.Uri);
     }
 
@@ -341,26 +341,90 @@ public sealed class SettingsPageSpecs : IDisposable
         WithUser();
         var page = Open();
 
-        page.Find("#soon").Change("0");
+        page.Find("#soon").Input("0");
         SaveOn(page);
         Assert.Equal("alert", page.Find(".notice").GetAttribute("role"));
 
-        page.Find("#soon").Change("30");
+        page.Find("#soon").Input("30");
         SaveOn(page);
         page.WaitForAssertion(() => Assert.Equal("status", page.Find(".notice").GetAttribute("role")));
     }
 
     [Fact]
-    public void The_message_after_saving_shows_beside_the_Save_button_not_at_the_top_of_the_page()
+    public void The_message_after_saving_shows_with_Save_and_Cancel_at_the_foot_of_the_window_not_in_the_page()
     {
         WithUser();
         var page = Open();
 
-        page.Find("#soon").Change("30");
+        page.Find("#soon").Input("30");
         SaveOn(page);
 
-        page.WaitForAssertion(() => Assert.Equal("actions", page.Find(".notice").PreviousElementSibling!.ClassName));
+        page.WaitForAssertion(() => Assert.Equal("actions", page.Find("footer .settings-bar .notice").NextElementSibling!.ClassName));
         Assert.Single(page.FindAll(".notice"));
+        Assert.Empty(page.FindAll("form button"));   // the buttons are in the bar, which stays in view, not at the form's end
+    }
+
+    // ── Save and Cancel only when there's a change ─────────────────────────────
+
+    private static (bool Save, bool Cancel) Enabled(IRenderedComponent<WithPageActions<Settings>> page) =>
+        (!page.Find(".settings-bar button[type=submit]").HasAttribute("disabled"), !page.Find(".settings-bar .button--plain").HasAttribute("disabled"));
+
+    [Fact]
+    public void With_nothing_changed_Save_and_Cancel_are_off()
+    {
+        WithUser();
+
+        Assert.Equal((false, false), Enabled(Open()));
+    }
+
+    [Fact]
+    public void Typing_a_change_turns_Save_and_Cancel_on_at_once_without_leaving_the_box()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#soon").Input("45");
+
+        Assert.Equal((true, true), Enabled(page));
+        Assert.Contains("Changes not saved yet", page.Find(".settings-bar").TextContent);
+    }
+
+    [Fact]
+    public void Pasting_a_calendar_address_turns_Save_on_at_once()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#calendar").Input(CalendarAddress);
+
+        Assert.Equal((true, true), Enabled(page));
+    }
+
+    [Fact]
+    public void Once_saved_Save_and_Cancel_are_off_again_and_the_message_stays()
+    {
+        WithUser();
+        var page = Open();
+        page.Find("#soon").Input("45");
+
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal((false, false), Enabled(page)));
+        Assert.Contains("Saved", page.Find(".settings-bar .notice").TextContent);
+        Assert.DoesNotContain("Changes not saved yet", page.Markup);
+    }
+
+    [Fact]
+    public void Changing_a_setting_back_to_what_was_saved_turns_Save_off()
+    {
+        WithUser();
+        var page = Open();
+        var saved = page.Find("#soon").GetAttribute("value")!;
+
+        page.Find("#soon").Input("45");
+        page.Find("#soon").Input(saved);
+
+        Assert.Equal((false, false), Enabled(page));
     }
 
     [Fact]
@@ -369,7 +433,7 @@ public sealed class SettingsPageSpecs : IDisposable
         WithUser();
         var page = Open();
 
-        page.Find("#weekdays").Change("");
+        page.Find("#weekdays").Input("");
         SaveOn(page);
 
         Assert.Equal("Choose a time for weekday showings (00:00 means any time).", page.Find(".notice--error").TextContent.Trim());
@@ -382,7 +446,7 @@ public sealed class SettingsPageSpecs : IDisposable
         WithUser();
         var page = Open();
 
-        page.Find("#calendar").Change(NotACalendar);
+        page.Find("#calendar").Input(NotACalendar);
         SaveOn(page);
 
         var error = page.WaitForElement(".notice--error").TextContent;
@@ -398,7 +462,7 @@ public sealed class SettingsPageSpecs : IDisposable
         var page = Open();
         var expected = BusyTimes.Read(Fixture.Read("calendar-family.ics"), Now, Now + CinemaListings.Ahead).Count;
 
-        page.Find("#calendar").Change(CalendarAddress);
+        page.Find("#calendar").Input(CalendarAddress);
         SaveOn(page);
 
         page.WaitForAssertion(() => Assert.Contains($"Calendar connected: {expected} busy times in the next two weeks.", page.Find(".notice--ok").TextContent));
