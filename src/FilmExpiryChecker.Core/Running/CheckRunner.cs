@@ -1,4 +1,5 @@
 using FilmExpiryChecker.Config;
+using FilmExpiryChecker.Discover;
 using FilmExpiryChecker.JustWatch;
 using FilmExpiryChecker.Letterboxd;
 using FilmExpiryChecker.Reporting;
@@ -22,6 +23,10 @@ public enum RunStep
 
     /// <summary>Reading Letterboxd averages that are new or old. <c>Done</c> of <c>Total</c> (#52).</summary>
     ReadingRatings,
+
+    /// <summary>Listing every film on the owner's services, for Discover, at most once a day. <c>Done</c> of <c>Total</c>
+    /// services (#109).</summary>
+    FetchingCatalogue,
 
     /// <summary>Saving the cache.</summary>
     Saving,
@@ -95,6 +100,9 @@ public sealed class CheckRunner(
 
         // 4. Letterboxd averages: the ones never read first, then the oldest, a limited number each time (#52)
         await ReadRatingsAsync(watchlist, pages, progress, log, ct);
+
+        // 4b. Every film on the owner's services, for Discover, at most once a day (#109)
+        await RefreshCatalogueAsync(settings, client, services, progress, log, ct);
 
         // 5. Save what was fetched, and check it looks right before it can replace the latest (#45)
         progress?.Report(new RunProgress(RunStep.Saving));
@@ -226,6 +234,38 @@ public sealed class CheckRunner(
         }
         if (failedInARow >= 3)
             log.LogWarning("Letterboxd didn't answer for ratings three times in a row; the rest wait for the next refresh.");
+    }
+
+    /// <summary>
+    /// Lists every film on the owner's services, unless today's list for the same services, country and vote threshold
+    /// is already saved. Discover is extra: JustWatch not answering keeps the last list and never fails the run.
+    /// </summary>
+    private async Task RefreshCatalogueAsync(AppSettings settings, JustWatchClient client, List<Package> services,
+        IProgress<RunProgress>? progress, ILogger log, CancellationToken ct)
+    {
+        var myIds = settings.JustWatch.MyServices;
+        var mine = services.Where(s => myIds.Contains(s.PackageId.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList();
+        if (!mine.Any(s => s.ShortName.Length > 0)) return;
+
+        var store = new CatalogueStore(data, log);
+        var minVotes = settings.Discover.MinImdbVotes;
+        if (store.Load().IsCurrent(settings.JustWatch.Region, myIds, minVotes, _time)) return;
+
+        progress?.Report(new RunProgress(RunStep.FetchingCatalogue, 0, mine.Count));
+        try
+        {
+            var catalogue = await client.GetCatalogueAsync(mine, minVotes,
+                new Relay<int>(done => progress?.Report(new RunProgress(RunStep.FetchingCatalogue, done, mine.Count))), ct);
+            catalogue.FetchedAt = _time.GetUtcNow();
+            catalogue.Services = myIds.ToList();
+            store.Save(catalogue);
+            log.LogInformation("Discover: {Count} films on your services ({PerService}).", catalogue.Films.Count,
+                string.Join(", ", catalogue.PerService.OrderByDescending(s => s.Value).Select(s => $"{s.Key} {s.Value:N0}")));
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogWarning("Couldn't list the films on your services for Discover ({Message}); the last list is kept.", ex.Message);
+        }
     }
 
     private SavedRun SaveRun(AppSettings settings, List<WatchlistFilm> watchlist, List<Package> services, CheckedFilms found,

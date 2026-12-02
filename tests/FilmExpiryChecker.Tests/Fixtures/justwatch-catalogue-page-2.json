@@ -1,0 +1,100 @@
+{
+  "data": {
+    "popularTitles": {
+      "totalCount": 20,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "Ng=="
+      },
+      "edges": [
+        {
+          "node": {
+            "id": "tm950280",
+            "content": {
+              "title": "The Bee Gees: How Can You Mend a Broken Heart",
+              "originalReleaseYear": 2020,
+              "runtime": 111,
+              "shortDescription": "The story of the triumphs and hurdles of brothers Barry, Maurice, and Robin Gibb, otherwise known as the Bee Gees. The iconic trio, who found early fame in the 1960s, went on to write over 1,000 songs and have 20 No. 1 hits throughout their career, transcending more than five decades of changing tastes and styles.",
+              "posterUrl": "/poster/344595762/{profile}/the-bee-gees-how-can-you-mend-a-broken-heart.{format}",
+              "fullPath": "/uk/movie/the-bee-gees-how-can-you-mend-a-broken-heart",
+              "genres": [
+                {
+                  "shortName": "doc"
+                },
+                {
+                  "shortName": "msc"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt9850386",
+                "tmdbId": "730009"
+              },
+              "scoring": {
+                "imdbScore": 8.1,
+                "imdbVotes": 6479
+              }
+            }
+          }
+        },
+        {
+          "node": {
+            "id": "tm65879",
+            "content": {
+              "title": "Who's Afraid of Virginia Woolf?",
+              "originalReleaseYear": 1966,
+              "runtime": 131,
+              "shortDescription": "A middle-aged New England associate professor and his wife, with the help of alcohol, use their young guests to fuel anguish and emotional pain towards each other over the course of a distressing night.",
+              "posterUrl": "/poster/215550390/{profile}/whos-afraid-of-virginia-woolf.{format}",
+              "fullPath": "/uk/movie/whos-afraid-of-virginia-woolf",
+              "genres": [
+                {
+                  "shortName": "drm"
+                },
+                {
+                  "shortName": "eur"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt0061184",
+                "tmdbId": "396"
+              },
+              "scoring": {
+                "imdbScore": 8,
+                "imdbVotes": 84219
+              }
+            }
+          }
+        },
+        {
+          "node": {
+            "id": "tm116583",
+            "content": {
+              "title": "When We Were Kings",
+              "originalReleaseYear": 1997,
+              "runtime": 88,
+              "shortDescription": "It's 1974. Muhammad Ali is 32 and thought by many to be past his prime. George Foreman is ten years younger and the heavyweight champion of the world. Promoter Don King wants to make a name for himself and offers both fighters five million dollars apiece to fight one another, and when they accept, King has only to come up with the money. He finds a willing backer in Mobutu Sese Suko, the dictator of Zaire, and the \"Rumble in the Jungle\" is set, including a musical festival featuring some of America's top black performers, like James Brown and B.B. King.",
+              "posterUrl": "/poster/253620622/{profile}/when-we-were-kings.{format}",
+              "fullPath": "/uk/movie/when-we-were-kings",
+              "genres": [
+                {
+                  "shortName": "doc"
+                },
+                {
+                  "shortName": "spt"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt0118147",
+                "tmdbId": "10548"
+              },
+              "scoring": {
+                "imdbScore": 7.9,
+                "imdbVotes": 19384
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

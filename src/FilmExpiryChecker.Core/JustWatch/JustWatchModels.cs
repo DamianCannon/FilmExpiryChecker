@@ -28,6 +28,9 @@ public class Package
     public string TechnicalName { get; set; } = string.Empty;
     public string Icon { get; set; } = string.Empty;
 
+    /// <summary>JustWatch's short code for the service ("nfx"), which its title lists filter by (#109).</summary>
+    public string ShortName { get; set; } = string.Empty;
+
     /// <summary>JustWatch's name for the service in its addresses, e.g. "curzon-home-cinema".</summary>
     public string Slug { get; set; } = string.Empty;
 
@@ -143,6 +146,68 @@ public class OfferPackage
 {
     public string Id { get; set; } = string.Empty;
     public int PackageId { get; set; }
+}
+
+// ── Catalogue response (#109) ─────────────────────────────────────────────────
+
+public class CatalogueResponse
+{
+    public CatalogueData? Data { get; set; }
+    public List<System.Text.Json.JsonElement>? Errors { get; set; }
+}
+
+public class CatalogueData
+{
+    public CataloguePage? PopularTitles { get; set; }
+}
+
+public class CataloguePage
+{
+    public int TotalCount { get; set; }
+    public PageInfo? PageInfo { get; set; }
+    public List<CatalogueEdge> Edges { get; set; } = new();
+}
+
+public class PageInfo
+{
+    public bool HasNextPage { get; set; }
+    public string? EndCursor { get; set; }
+}
+
+public class CatalogueEdge
+{
+    public CatalogueNode? Node { get; set; }
+}
+
+public class CatalogueNode
+{
+    public string Id { get; set; } = string.Empty;
+    public CatalogueContent? Content { get; set; }
+}
+
+public class CatalogueContent
+{
+    public string Title { get; set; } = string.Empty;
+    public int? OriginalReleaseYear { get; set; }
+    public int? Runtime { get; set; }
+    public string? ShortDescription { get; set; }
+    public string? PosterUrl { get; set; }
+    public string? FullPath { get; set; }
+    public List<CatalogueGenre>? Genres { get; set; }
+    public CatalogueIds? ExternalIds { get; set; }
+    public Scoring? Scoring { get; set; }
+}
+
+public class CatalogueGenre
+{
+    public string ShortName { get; set; } = string.Empty;
+}
+
+/// <summary>As <see cref="ExternalIds"/>, but JustWatch sends the TMDb ID as a string.</summary>
+public class CatalogueIds
+{
+    public string? ImdbId { get; set; }
+    public string? TmdbId { get; set; }
 }
 
 // ── Cached entry ──────────────────────────────────────────────────────────────

@@ -254,6 +254,33 @@ public sealed class SettingsPageSpecs : IDisposable
         Assert.Equal(60, Saved.JustWatch.ExpiringSoonDays);
     }
 
+    // ── Discover's vote threshold (#109) ────────────────────────────────────────
+
+    [Fact]
+    public void A_new_Discover_vote_threshold_is_saved()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#min-votes").Input("12000");
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal(12000, Saved.Discover.MinImdbVotes));
+    }
+
+    [Fact]
+    public void An_out_of_range_Discover_vote_threshold_is_refused()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#min-votes").Input("10");
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Contains("between 100 and 1,000,000", page.Find(".notice--error").TextContent));
+        Assert.Equal(5000, Saved.Discover.MinImdbVotes);
+    }
+
     // ── First run ───────────────────────────────────────────────────────────────
 
     [Fact]

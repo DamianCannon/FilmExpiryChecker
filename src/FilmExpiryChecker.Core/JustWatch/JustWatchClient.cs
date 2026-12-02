@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using FilmExpiryChecker.Discover;
 using FilmExpiryChecker.Letterboxd;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -108,6 +109,7 @@ public class JustWatchClient
                         packageId
                         clearName
                         technicalName
+                        shortName
                         icon(profile: S100)
                     }
                 }
@@ -117,6 +119,160 @@ public class JustWatchClient
 
         var response = await PostAsync<ProvidersResponse>(request, ct);
         return response?.Data?.Packages ?? new List<Package>();
+    }
+
+    // ── Catalogue (#109) ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// JustWatch serves at most 1,900 titles of one list (page 20 comes back empty), so a list longer than this is
+    /// fetched again in two halves by release year.
+    /// </summary>
+    public const int ListCap = 1800;
+
+    /// <summary>The earliest release year asked for: before any film there is.</summary>
+    public const int FirstYear = 1880;
+
+    private const int CataloguePageSize = 100;
+
+    private static readonly string CatalogueQuery = """
+        query GetCatalogue(
+            $country: Country!
+            $language: Language!
+            $first: Int!
+            $after: String
+            $filter: TitleFilter
+        ) {
+            popularTitles(country: $country, first: $first, after: $after, filter: $filter, sortBy: IMDB_SCORE) {
+                totalCount
+                pageInfo { hasNextPage endCursor }
+                edges {
+                    node {
+                        id
+                        content(country: $country, language: $language) {
+                            title
+                            originalReleaseYear
+                            runtime
+                            shortDescription
+                            posterUrl
+                            fullPath
+                            genres { shortName }
+                            externalIds { imdbId tmdbId }
+                            scoring { imdbScore imdbVotes }
+                        }
+                    }
+                }
+            }
+        }
+        """;
+
+    /// <summary>
+    /// Every film to stream on these services (by subscription, free or with ads) with at least
+    /// <paramref name="minImdbVotes"/> IMDb votes, each once with all of its services. A service JustWatch gave no short
+    /// code for can't be asked about and is left out. <paramref name="progress"/> gets the number of services done.
+    /// Throws if JustWatch doesn't answer properly.
+    /// </summary>
+    public async Task<Catalogue> GetCatalogueAsync(IReadOnlyList<Package> services, int minImdbVotes,
+        IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        var films = new Dictionary<string, CatalogueFilm>();
+        var catalogue = new Catalogue { MinImdbVotes = minImdbVotes, Region = _region };
+        var lastYear = _time.GetUtcNow().Year + 1;
+        var done = 0;
+        foreach (var service in services)
+        {
+            if (!string.IsNullOrEmpty(service.ShortName))
+            {
+                var ids = new HashSet<string>();
+                await FetchYearsAsync(service, minImdbVotes, FirstYear, lastYear, films, ids, ct);
+                catalogue.PerService[service.ClearName] = ids.Count;
+            }
+            else
+            {
+                _logger.LogWarning("JustWatch gave no short code for {Service}, so its films can't be listed.", service.ClearName);
+            }
+            progress?.Report(++done);
+        }
+        catalogue.Films = films.Values.ToList();
+        return catalogue;
+    }
+
+    private async Task FetchYearsAsync(Package service, int minVotes, int from, int to,
+        Dictionary<string, CatalogueFilm> films, HashSet<string> ids, CancellationToken ct)
+    {
+        var page = await CataloguePageAsync(service.ShortName, minVotes, from, to, null, ct);
+        if (page.TotalCount > ListCap && from < to)
+        {
+            var middle = from + (to - from) / 2;
+            await FetchYearsAsync(service, minVotes, from, middle, films, ids, ct);
+            await FetchYearsAsync(service, minVotes, middle + 1, to, films, ids, ct);
+            return;
+        }
+        if (page.TotalCount > ListCap)
+            _logger.LogWarning("{Service} has {Count} films from {Year}; JustWatch lists only the first 1,900.",
+                service.ClearName, page.TotalCount, from);
+
+        while (true)
+        {
+            foreach (var node in page.Edges.Select(e => e.Node).OfType<CatalogueNode>().Where(n => n.Content is not null))
+            {
+                ids.Add(node.Id);
+                if (!films.TryGetValue(node.Id, out var film))
+                    films[node.Id] = film = ToFilm(node);
+                if (!film.Services.Contains(service.PackageId)) film.Services.Add(service.PackageId);
+            }
+            if (page.PageInfo is not { HasNextPage: true, EndCursor: { Length: > 0 } cursor } || page.Edges.Count == 0) return;
+            page = await CataloguePageAsync(service.ShortName, minVotes, from, to, cursor, ct);
+        }
+    }
+
+    private static CatalogueFilm ToFilm(CatalogueNode node)
+    {
+        var c = node.Content!;
+        return new CatalogueFilm
+        {
+            Id = node.Id,
+            Title = c.Title,
+            Year = c.OriginalReleaseYear,
+            ImdbId = c.ExternalIds?.ImdbId,
+            TmdbId = c.ExternalIds?.TmdbId,
+            ImdbScore = c.Scoring?.ImdbScore,
+            ImdbVotes = c.Scoring?.ImdbVotes is { } votes ? (int)Math.Round(votes) : null,
+            Runtime = c.Runtime,
+            Synopsis = c.ShortDescription,
+            Genres = (c.Genres ?? []).Select(g => g.ShortName).Where(g => g.Length > 0).ToList(),
+            Poster = c.PosterUrl,
+            Path = c.FullPath,
+        };
+    }
+
+    private async Task<CataloguePage> CataloguePageAsync(string shortName, int minVotes, int from, int to, string? after,
+        CancellationToken ct)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(RequestDelayMs), _time, ct);
+        var request = new GraphQlRequest
+        {
+            Query = CatalogueQuery,
+            Variables = new
+            {
+                country = _region,
+                language = "en",
+                first = CataloguePageSize,
+                after,
+                filter = new
+                {
+                    objectTypes = new[] { "MOVIE" },
+                    packages = new[] { shortName },
+                    monetizationTypes = new[] { "FLATRATE", "FREE", "ADS" },
+                    imdbVotes = new { min = minVotes },
+                    releaseYear = new { min = from, max = to },
+                },
+            },
+        };
+        var response = await PostAsync<CatalogueResponse>(request, ct);
+        if (response?.Errors is { Count: > 0 } || response?.Data?.PopularTitles is not { } page)
+            throw new HttpRequestException("JustWatch answered the catalogue request without results; it may have changed." +
+                (response?.Errors is { Count: > 0 } errors ? $" {errors[0]}" : ""));
+        return page;
     }
 
     // ── Film enrichment ───────────────────────────────────────────────────────

@@ -9,6 +9,14 @@ public class AppSettings
     public OutputSettings Output { get; set; } = new();
     public CinemaSettings Cinemas { get; set; } = new();
     public DisplaySettings Display { get; set; } = new();
+    public DiscoverSettings Discover { get; set; } = new();
+}
+
+/// <summary>What Discover suggests from (#109).</summary>
+public class DiscoverSettings
+{
+    /// <summary>Only films with at least this many IMDb votes are fetched: fewer, and the score means little.</summary>
+    public int MinImdbVotes { get; set; } = 5000;
 }
 
 public class LetterboxdSettings
