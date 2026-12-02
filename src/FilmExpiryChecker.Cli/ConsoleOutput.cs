@@ -30,6 +30,10 @@ internal sealed class ConsoleProgress(string username) : IProgress<RunProgress>
             case RunStep.CheckingFilms when p.Done % 25 == 0 || p.Done == p.Total:
                 Console.WriteLine($"  {p.Done}/{p.Total} films processed...");
                 break;
+            case RunStep.FetchingCatalogue when p.Done == 0:
+                Console.WriteLine();
+                Console.WriteLine($"Listing the films on your {p.Total} services for Discover...");
+                break;
         }
     }
 }

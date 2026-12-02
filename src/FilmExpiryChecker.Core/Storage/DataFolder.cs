@@ -26,6 +26,9 @@ public sealed class DataFolder
 
     /// <summary>Every film the owner has seen, from the Letterboxd export and RSS feed (#54).</summary>
     public string SeenFilmsFile => Path.Combine(Root, "seen-films.json");
+
+    /// <summary>Every film on the owner's services with enough IMDb votes, for Discover (#109).</summary>
+    public string CatalogueFile => Path.Combine(CacheFolder, "justwatch-catalogue.json");
     public string RunsFolder => Path.Combine(Root, "runs");
     public string ReportsFolder => Path.Combine(Root, "reports");
     public string LogsFolder => Path.Combine(Root, "logs");

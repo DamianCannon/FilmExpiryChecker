@@ -38,6 +38,9 @@ public static class StatusText
         RunStep.ReadingRatings when r.Total is > 0 => new(
             $"Reading Letterboxd ratings {r.Done} / {r.Total}…", Math.Clamp((double)r.Done / r.Total.Value, 0, 1)),
         RunStep.ReadingRatings => new("Reading Letterboxd ratings…", double.NaN),
+        RunStep.FetchingCatalogue when r.Total is > 0 => new(
+            $"Listing your services' films {r.Done} / {r.Total}…", Math.Clamp((double)r.Done / r.Total.Value, 0, 1)),
+        RunStep.FetchingCatalogue => new("Listing your services' films…", double.NaN),
         _ => new("Saving…", 1),
     };
 

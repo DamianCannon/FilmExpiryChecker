@@ -125,6 +125,13 @@
     </fieldset>
 
     <fieldset>
+        <legend>Discover</legend>
+        <label for="min-votes">Only list films with at least</label>
+        <span class="with-unit"><input id="min-votes" type="number" min="100" max="1000000" step="100" @bind="_edit.Discover.MinImdbVotes" @bind:event="oninput" /> IMDb votes</span>
+        <p class="hint">Every film on your services with this many votes is listed once a day. Fewer votes means more films, but their scores mean less.</p>
+    </fieldset>
+
+    <fieldset>
         <legend>In cinemas</legend>
         <label for="current">Leave out films released within the last</label>
         <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" @bind:event="oninput" /> months</span>
@@ -303,6 +310,7 @@
         : s.Cache.ExpiryDays is < 1 or > 30 ? "Keep JustWatch's answers for between 1 and 30 days."
         : s.Cinemas.CurrentReleaseMonths is < 0 or > 120 ? "Leave out films released within 0 to 120 months."
         : s.Cinemas.TravelMinutes is < 0 or > 240 ? "Travel time must be between 0 and 240 minutes."
+        : s.Discover.MinImdbVotes is < 100 or > 1_000_000 ? "Discover's IMDb votes must be between 100 and 1,000,000."
         : !TimeOnly.TryParse(s.Cinemas.WeekdaysFrom, System.Globalization.CultureInfo.InvariantCulture, out _)
             ? "Choose a time for weekday showings (00:00 means any time)."
         : !TimeOnly.TryParse(s.Cinemas.WeekendsFrom, System.Globalization.CultureInfo.InvariantCulture, out _)
