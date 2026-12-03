@@ -273,6 +273,19 @@ public sealed class DiscoverRatingsSpecs : IDisposable
     }
 
     [Fact]
+    public async Task A_batch_that_breaks_outright_still_lets_the_refresh_complete()
+    {
+        SaveCatalogue(Film("tm1", 8.8, "550"));
+        Directory.CreateDirectory(Data.DiscoverLetterboxdFile);   // a folder where the file goes: saving it throws
+        var network = FakeSites.Create((request, _, _) =>
+            request.RequestUri!.ToString() == TmdbUrl("550") ? FakeHttp.Html(Fixture.Read("letterboxd-film-fight-club.html")) : null);
+
+        var result = await new CheckRunner(new HttpClient(network), Data, time: InstantWaits.Instance).RunAsync(Settings());
+
+        Assert.Equal((RunOutcome.Completed, 5), (result.Outcome, new RunStore(Data).Latest()!.Films.Count));
+    }
+
+    [Fact]
     public async Task The_batch_size_is_the_setting()
     {
         SaveCatalogue(Enumerable.Range(1, 10).Select(i => Film($"tm{i}", 5 + i / 10.0, $"{i}")).ToArray());
@@ -303,6 +316,22 @@ public sealed class DiscoverRatingsSpecs : IDisposable
 
         lock (seen) Assert.Contains(seen, s => s is RefreshState.Running { Step: RunStep.ReadingDiscoverRatings, Done: 1, Total: 1 });
         Assert.Equal((before, 0), (refresh.State, refresh.RunsStarted));
+    }
+
+    [Fact]
+    public async Task A_failed_refresh_is_still_shown_as_failed_after_a_batch()
+    {
+        SaveCatalogue(Film("tm1", 8.8, "550"));
+        using var app = new TestApp(Letterboxd(), _temp.Path);   // no username: a refresh fails at once
+        var refresh = app.Services.GetRequiredService<RefreshService>();
+        refresh.RequestRefresh();
+        await Awaits.Finished(refresh);
+        var failed = Assert.IsType<RefreshState.Failed>(refresh.State);
+
+        refresh.RequestDiscoverBatch();
+        await Awaits.Until(refresh, () => Known.ContainsKey("tm1") && refresh.State is not RefreshState.Running, "the batch to finish");
+
+        Assert.Equal(failed, refresh.State);
     }
 
     [Fact]
