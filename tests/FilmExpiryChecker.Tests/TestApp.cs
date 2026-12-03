@@ -23,7 +23,7 @@ internal sealed class TestApp : WebApplicationFactory<Program>
     private readonly bool _autoRefreshOnStart;
 
     /// <param name="dataRoot">A data folder the test owns (and so outlives the app); otherwise a temporary one.</param>
-    /// <param name="autoRefreshOnStart">Whether starting the app may start a refresh by itself (off, so tests start their own).</param>
+    /// <param name="autoRefreshOnStart">Whether the app may start a refresh by itself, on starting or by the hour (off, so tests start their own).</param>
     public TestApp(HttpMessageHandler? network = null, string? dataRoot = null, TimeProvider? time = null, bool autoRefreshOnStart = false)
     {
         if (dataRoot is null) _ownTemp = new TempFolder();
@@ -55,7 +55,7 @@ internal sealed class TestApp : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton(_time));
             if (!_autoRefreshOnStart)
                 foreach (var onStart in services.Where(d => d.ServiceType == typeof(IHostedService)
-                             && d.ImplementationType?.Name == "AutoRefreshOnStart").ToList())
+                             && d.ImplementationType?.Name is "AutoRefreshOnStart" or "ScheduledWork").ToList())
                     services.Remove(onStart);
         });
 

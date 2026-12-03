@@ -132,6 +132,13 @@
     </fieldset>
 
     <fieldset>
+        <legend>In the background</legend>
+        <label class="inline"><input id="keep-running" type="checkbox" @bind="_edit.Background.KeepRunning" @bind:after="KeepRunningChanged" /> Keep running when the window is closed</label>
+        <label class="inline"><input id="start-at-sign-in" type="checkbox" @bind="_edit.Background.StartAtSignIn" disabled="@(!_edit.Background.KeepRunning)" /> Start when I sign in to Windows</label>
+        <p class="hint">The app then refreshes each day by itself and reads ratings bit by bit, with an icon in the notification area to open it again or quit. It only runs while this PC is awake.</p>
+    </fieldset>
+
+    <fieldset>
         <legend>In cinemas</legend>
         <label for="current">Leave out films released within the last</label>
         <span class="with-unit"><input id="current" type="number" min="0" max="120" @bind="_edit.Cinemas.CurrentReleaseMonths" @bind:event="oninput" /> months</span>
@@ -367,6 +374,12 @@
     private static AppSettings Clone(AppSettings s) => JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(s, Json), Json)!;
 
     // A time input gives "HH:mm" (#59).
+    /// <summary>Starting at sign-in only makes sense for an app that keeps running: unticking one unticks both.</summary>
+    private void KeepRunningChanged()
+    {
+        if (!_edit.Background.KeepRunning) _edit.Background.StartAtSignIn = false;
+    }
+
     private void SetWeekdaysFrom(ChangeEventArgs e) => _edit.Cinemas.WeekdaysFrom = e.Value?.ToString() ?? string.Empty;
 
     private void SetWeekendsFrom(ChangeEventArgs e) => _edit.Cinemas.WeekendsFrom = e.Value?.ToString() ?? string.Empty;

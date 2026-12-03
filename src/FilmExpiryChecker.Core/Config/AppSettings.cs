@@ -10,6 +10,20 @@ public class AppSettings
     public CinemaSettings Cinemas { get; set; } = new();
     public DisplaySettings Display { get; set; } = new();
     public DiscoverSettings Discover { get; set; } = new();
+    public BackgroundSettings Background { get; set; } = new();
+}
+
+/// <summary>
+/// Whether the app keeps running with its window closed (#114). Read by the desktop launcher, from settings.json, when
+/// the window closes and as it starts: the names are part of that contract.
+/// </summary>
+public class BackgroundSettings
+{
+    /// <summary>Closing the window leaves the app running, with an icon in the notification area.</summary>
+    public bool KeepRunning { get; set; }
+
+    /// <summary>The app starts when the owner signs in to Windows, in the notification area with no window.</summary>
+    public bool StartAtSignIn { get; set; }
 }
 
 /// <summary>What Discover suggests from (#109).</summary>
