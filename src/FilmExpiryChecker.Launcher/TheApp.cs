@@ -8,7 +8,9 @@ namespace FilmExpiryChecker.Launcher;
 /// The app as the launcher handles it: found already running, rebuilt if its code changed, started as
 /// its built exe (its output to a log), and stopped gently, as Ctrl+C does, so work under way finishes.
 /// </summary>
-internal sealed class TheApp(string root, IReadOnlyList<string> appArguments, Action<string> log)
+/// <param name="launcherArguments">Added for the app when the launcher starts it: what it needs from the launcher (the
+/// event "Refresh now" sets, #114), not part of the address or data folder it was given.</param>
+internal sealed class TheApp(string root, IReadOnlyList<string> appArguments, IReadOnlyList<string> launcherArguments, Action<string> log)
 {
     /// <summary>The web project's folder, from the repo root.</summary>
     private const string WebProjectPath = "src/FilmExpiryChecker.Web";
@@ -120,7 +122,7 @@ internal sealed class TheApp(string root, IReadOnlyList<string> appArguments, Ac
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in Launch.WithAddress(appArguments)) start.ArgumentList.Add(argument);
+        foreach (var argument in Launch.WithAddress(appArguments).Concat(launcherArguments)) start.ArgumentList.Add(argument);
         _process = Process.Start(start)!;
         var writer = new StreamWriter(logFile, append: true) { AutoFlush = true };
         _process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (writer) writer.WriteLine(e.Data); };
