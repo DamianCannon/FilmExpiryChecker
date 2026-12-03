@@ -164,6 +164,16 @@ public sealed class DiscoverRatingsSpecs : IDisposable
     }
 
     [Fact]
+    public async Task Letterboxds_film_not_found_page_for_a_tmdb_id_counts_as_no_page()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737"));
+
+        await Batch(Letterboxd(_ => FakeHttp.Html(Fixture.Read("letterboxd-tmdb-film-not-found.html"))));
+
+        Assert.True(Known["tm1"].NoPage);
+    }
+
+    [Fact]
     public async Task After_30_days_a_film_with_no_page_is_asked_again()
     {
         SaveCatalogue(Film("tm1", 8.8, "550"));

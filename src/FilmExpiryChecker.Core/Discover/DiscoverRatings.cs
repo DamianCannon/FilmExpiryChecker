@@ -109,7 +109,9 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                     continue;
                 }
                 failedInARow = 0;
-                if (page.NotFound)
+                // Letterboxd answers a TMDb film it doesn't have with a 200 "Film not found" page, not a 404: with
+                // no film's own name and address on it, that's no page too.
+                if (page.NotFound || page.Slug is null)
                 {
                     known[film.Id] = new LetterboxdFacts(now, NoPage: true);
                     noPage++;
