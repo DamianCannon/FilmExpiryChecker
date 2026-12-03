@@ -55,6 +55,7 @@ builder.Services.AddSingleton(services => new FamilyCalendar(services.GetRequire
 // Once a day: on starting, and whenever a page opens, refresh if the last success wasn't today.
 builder.Services.AddSingleton<AutoRefresh>();
 builder.Services.AddHostedService<AutoRefreshOnStart>();
+builder.Services.AddHostedService<ScheduledWork>();
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
 
 

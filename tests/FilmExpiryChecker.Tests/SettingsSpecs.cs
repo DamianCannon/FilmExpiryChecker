@@ -281,6 +281,48 @@ public sealed class SettingsPageSpecs : IDisposable
         Assert.Equal(5000, Saved.Discover.MinImdbVotes);
     }
 
+    // ── In the background (#114) ────────────────────────────────────────────────
+
+    [Fact]
+    public void Keep_running_and_start_at_sign_in_are_saved()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#keep-running").Change(true);
+        page.Find("#start-at-sign-in").Change(true);
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal((true, true), (Saved.Background.KeepRunning, Saved.Background.StartAtSignIn)));
+    }
+
+    [Fact]
+    public void Start_at_sign_in_can_only_be_ticked_when_the_app_keeps_running()
+    {
+        WithUser();
+        var page = Open();
+
+        Assert.True(page.Find("#start-at-sign-in").HasAttribute("disabled"));
+        page.Find("#keep-running").Change(true);
+        Assert.False(page.Find("#start-at-sign-in").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Unticking_keep_running_unticks_start_at_sign_in()
+    {
+        WithUser();
+        var settings = Saved;
+        settings.Background.KeepRunning = settings.Background.StartAtSignIn = true;
+        SettingsStore.Save(_data.SettingsFile, settings);
+        var page = Open();
+
+        page.Find("#keep-running").Change(false);
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.False(Saved.Background.KeepRunning));
+        Assert.False(Saved.Background.StartAtSignIn);
+    }
+
     // ── First run ───────────────────────────────────────────────────────────────
 
     [Fact]
