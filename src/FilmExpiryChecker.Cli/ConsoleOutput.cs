@@ -7,6 +7,7 @@ namespace FilmExpiryChecker.Cli;
 internal sealed class ConsoleProgress(string username) : IProgress<RunProgress>
 {
     private int _filmsBefore;
+    private bool _discoverStarted;
 
     public void Report(RunProgress p)
     {
@@ -33,6 +34,12 @@ internal sealed class ConsoleProgress(string username) : IProgress<RunProgress>
             case RunStep.FetchingCatalogue when p.Done == 0:
                 Console.WriteLine();
                 Console.WriteLine($"Listing the films on your {p.Total} services for Discover...");
+                break;
+            case RunStep.ReadingDiscoverRatings when !_discoverStarted:
+                // Done counts every film read so far, over all batches, so the first report isn't at 0.
+                _discoverStarted = true;
+                Console.WriteLine();
+                Console.WriteLine($"Reading Letterboxd ratings for Discover ({p.Done:N0} of {p.Total:N0} done so far)...");
                 break;
         }
     }

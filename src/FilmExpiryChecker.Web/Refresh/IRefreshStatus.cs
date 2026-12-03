@@ -12,4 +12,10 @@ public interface IRefreshStatus
     /// <param name="afterCurrent">If one is running, start another as soon as it ends: for a change of settings
     /// that makes the running one out of date (#47). Never more than one waiting, never two at once.</param>
     bool RequestRefresh(bool afterCurrent = false);
+
+    /// <summary>
+    /// Reads one batch of Discover's Letterboxd ratings (#110), unless a refresh or batch is running (a refresh reads
+    /// a batch itself). Returns whether it started one. A refresh asked for while a batch runs follows it.
+    /// </summary>
+    bool RequestDiscoverBatch();
 }

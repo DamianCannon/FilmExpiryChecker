@@ -146,7 +146,7 @@ public class LetterboxdScraper
     {
         var page = await FetchAsync(url, ct);
         if (page.Outcome == Fetched.Failed) return new FilmPage(false, null, null, null);
-        return page.Html is null ? new FilmPage(true, null, null, null) : FilmPage.Read(page.Html);
+        return page.Html is null ? new FilmPage(true, null, null, null) { NotFound = true } : FilmPage.Read(page.Html);
     }
 
     private enum Fetched { Page, Missing, Failed }
