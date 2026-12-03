@@ -102,6 +102,11 @@ else
                         {
                             <span class="service @(service.LeavingSoon ? "service--leaving" : "")">@DiscoverList.Say(service)</span>
                         }
+                        @* Up beside the services, where the eye already is (owner's review of #112). *@
+                        @if (card.TrailerUrl is { } trailer)
+                        {
+                            <a class="trailer" href="@trailer" target="_blank" rel="noopener">▶ Trailer</a>
+                        }
                     </p>
                     @if (card.Genres.Count > 0)
                     {
@@ -112,10 +117,6 @@ else
                         <p class="synopsis">@synopsis</p>
                     }
                     <p class="card-actions">
-                        @if (card.TrailerUrl is { } trailer)
-                        {
-                            <a class="trailer" href="@trailer" target="_blank" rel="noopener">Trailer</a>
-                        }
                         <button type="button" class="skip" @onclick="() => Skip(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Skip</button>
                     </p>
                 </div>
