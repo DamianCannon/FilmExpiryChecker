@@ -10,6 +10,12 @@ namespace FilmExpiryChecker.Discover;
 /// </summary>
 public sealed class Catalogue
 {
+    /// <summary>What this version of the app fetches. 2: with each film's leaving dates (#112).</summary>
+    public const int CurrentFormat = 2;
+
+    /// <summary>The format it was fetched in. A file saved before there was a format reads as 0, so it's fetched again.</summary>
+    public int Format { get; set; }
+
     public DateTimeOffset FetchedAt { get; set; }
     public string Region { get; set; } = string.Empty;
 
@@ -30,6 +36,7 @@ public sealed class Catalogue
     {
         var zone = time.LocalTimeZone;
         return Films.Count > 0
+            && Format == CurrentFormat
             && string.Equals(Region, region, StringComparison.OrdinalIgnoreCase)
             && MinImdbVotes == minImdbVotes
             && Services.Order().SequenceEqual(services.Order())
@@ -66,6 +73,12 @@ public sealed class CatalogueFilm
 
     /// <summary>Which of the owner's services have it, as package IDs.</summary>
     public List<int> Services { get; set; } = new();
+
+    /// <summary>
+    /// When it leaves each of the owner's services that JustWatch gives a date for (#112), by package ID: the day
+    /// itself, as <see cref="JustWatch.Offer.ExpiryDate"/> reads it.
+    /// </summary>
+    public Dictionary<int, DateTime> Leaving { get; set; } = new();
 }
 
 /// <summary>Keeps the catalogue in the data folder.</summary>

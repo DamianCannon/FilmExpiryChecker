@@ -1,0 +1,122 @@
+using System.Globalization;
+using FilmExpiryChecker.Reporting;
+
+namespace FilmExpiryChecker.Discover;
+
+/// <summary>One score out of 10 for ranking Discover (#112).</summary>
+public static class DiscoverScore
+{
+    /// <summary>
+    /// The mean of the IMDb score and twice the Letterboxd average (out of 5), so both count alike; either alone when
+    /// the other is missing; null with neither. IMDb 8.0 and Letterboxd 3.5 give 7.5.
+    /// </summary>
+    public static double? Of(double? imdb, double? letterboxd) => (imdb, letterboxd) switch
+    {
+        ({ } i, { } l) => (i + 2 * l) / 2,
+        ({ } i, null) => i,
+        (null, { } l) => 2 * l,
+        _ => null,
+    };
+}
+
+/// <summary>A service a Discover film is on, and when it leaves it, if JustWatch says.</summary>
+/// <param name="LeavingSoon">It leaves within the "leaving soon" days, as on Results.</param>
+public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon);
+
+/// <summary>One film on Discover: one card, however many of the owner's services it's on.</summary>
+public sealed record DiscoverCard(
+    CatalogueFilm Film,
+    double? Score,
+    double? LetterboxdRating,
+    string? LetterboxdSlug,
+    string? TrailerId,
+    IReadOnlyList<DiscoverService> Services,
+    bool OnWatchlist,
+    IReadOnlyList<string> Genres)
+{
+    public bool LeavingSoon => Services.Any(s => s.LeavingSoon);
+
+    /// <summary>The trailer's page on YouTube, if the film has one.</summary>
+    public string? TrailerUrl => TrailerId is null ? null : $"https://www.youtube.com/watch?v={TrailerId}";
+
+    /// <summary>The poster from JustWatch's image server, at the size a card shows it.</summary>
+    public string? PosterUrl => Film.Poster is { Length: > 0 } p
+        ? "https://images.justwatch.com" + p.Replace("{profile}", "s166", StringComparison.Ordinal).Replace("{format}", "jpg", StringComparison.Ordinal)
+        : null;
+
+    /// <summary>The service a filter picks it by, and whether it's that one.</summary>
+    public bool IsOn(int packageId) => Services.Any(s => s.PackageId == packageId);
+}
+
+/// <summary>What Discover is narrowed to (#112). Each null means "any".</summary>
+public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null);
+
+/// <summary>Discover's cards: the films still to see, best first, without those skipped.</summary>
+public static class DiscoverList
+{
+    public static List<DiscoverCard> Build(
+        IEnumerable<CatalogueFilm> stillToSee,
+        IReadOnlyDictionary<string, LetterboxdFacts> letterboxd,
+        IReadOnlySet<string> skipped,
+        IReadOnlySet<string> onWatchlist,
+        IReadOnlyDictionary<int, string> serviceNames,
+        DateTimeOffset now, TimeZoneInfo zone, int leavingSoonDays) =>
+        stillToSee
+            .Where(f => !skipped.Contains(f.Id))
+            .DistinctBy(f => f.Id)
+            .Select(f =>
+            {
+                var facts = letterboxd.GetValueOrDefault(f.Id);
+                return new DiscoverCard(
+                    f,
+                    DiscoverScore.Of(f.ImdbScore, facts?.Rating),
+                    facts?.Rating,
+                    facts?.Slug,
+                    facts?.TrailerId,
+                    f.Services.Distinct().Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
+                    onWatchlist.Contains(f.Id),
+                    f.Genres.Select(Genre.Name).ToList());
+            })
+            .OrderByDescending(c => c.Score ?? -1)
+            .ThenByDescending(c => c.Film.ImdbVotes ?? 0)
+            .ThenBy(c => c.Film.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static DiscoverService Service(CatalogueFilm film, int id, IReadOnlyDictionary<int, string> names, DateTimeOffset now,
+        TimeZoneInfo zone, int leavingSoonDays)
+    {
+        DateTime? leaves = film.Leaving.TryGetValue(id, out var day) ? day : null;
+        var days = leaves is { } d ? Dates.DaysUntil(d, now, zone) : (int?)null;
+        return new DiscoverService(id, names.GetValueOrDefault(id) ?? $"Service {id}", leaves, days is >= 0 && days <= leavingSoonDays);
+    }
+
+    /// <summary>
+    /// The cards that pass every filter. A film with no running time passes a running-time filter (it can't be ruled
+    /// out); one with no score doesn't pass a score filter (it can't be ruled in).
+    /// </summary>
+    public static List<DiscoverCard> Filter(IEnumerable<DiscoverCard> cards, DiscoverFilters filters) =>
+        cards.Where(c => filters.Service is not { } service || c.IsOn(service))
+            .Where(c => filters.MaxMinutes is not { } most || c.Film.Runtime is not { } minutes || minutes <= most)
+            .Where(c => filters.MinScore is not { } least || c.Score >= least)
+            .ToList();
+
+    /// <summary>"Netflix · leaves 10 Dec": a service as a card says it.</summary>
+    public static string Say(DiscoverService service) =>
+        service.Leaves is { } d ? $"{service.Name} · leaves {d.ToString("d MMM", CultureInfo.InvariantCulture)}" : service.Name;
+}
+
+/// <summary>JustWatch's genre codes in words.</summary>
+public static class Genre
+{
+    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["act"] = "Action & Adventure", ["ani"] = "Animation", ["cmy"] = "Comedy", ["crm"] = "Crime",
+        ["doc"] = "Documentary", ["drm"] = "Drama", ["eur"] = "Made in Europe", ["fml"] = "Kids & Family",
+        ["fnt"] = "Fantasy", ["hrr"] = "Horror", ["hst"] = "History", ["msc"] = "Music & Musical",
+        ["rly"] = "Reality TV", ["rma"] = "Romance", ["scf"] = "Science-Fiction", ["spt"] = "Sport",
+        ["trl"] = "Mystery & Thriller", ["war"] = "War & Military", ["wsn"] = "Western",
+    };
+
+    /// <summary>The genre's name, or the code itself for one JustWatch has added since.</summary>
+    public static string Name(string code) => Names.GetValueOrDefault(code) ?? code;
+}

@@ -1,0 +1,199 @@
+using FilmExpiryChecker.Discover;
+using FilmExpiryChecker.JustWatch;
+using FilmExpiryChecker.Storage;
+
+namespace FilmExpiryChecker.Tests;
+
+/// <summary>Discover's score, its one card per film, its filters, and the catalogue's leaving dates (#112).</summary>
+public sealed class DiscoverListSpecs : IDisposable
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Dictionary<int, string> Names = new() { [8] = "Netflix", [9] = "Amazon Prime Video" };
+
+    private readonly TempFolder _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    private static CatalogueFilm Film(string id, double? imdb = 7.0, int votes = 10_000, int? runtime = 100, params int[] services) =>
+        new() { Id = id, Title = id, Year = 2000, ImdbScore = imdb, ImdbVotes = votes, Runtime = runtime, Services = services.Length > 0 ? services.ToList() : [8] };
+
+    private static List<DiscoverCard> Build(IEnumerable<CatalogueFilm> films, Dictionary<string, LetterboxdFacts>? letterboxd = null,
+        IReadOnlySet<string>? skipped = null, IReadOnlySet<string>? watchlist = null, int leavingSoonDays = 14) =>
+        DiscoverList.Build(films, letterboxd ?? new(), skipped ?? new HashSet<string>(), watchlist ?? new HashSet<string>(), Names,
+            Now, TimeZoneInfo.Utc, leavingSoonDays);
+
+    private static LetterboxdFacts Rated(double rating) => new(Now, "slug", rating);
+
+    // ── The score ──────────────────────────────────────────────────────────────
+
+    [Fact] public void Imdb_8_with_letterboxd_3_5_scores_7_5() => Assert.Equal(7.5, DiscoverScore.Of(8.0, 3.5));
+
+    [Fact] public void Imdb_7_8_with_no_letterboxd_rating_scores_7_8() => Assert.Equal(7.8, DiscoverScore.Of(7.8, null));
+
+    [Fact] public void Letterboxd_alone_is_doubled() => Assert.Equal(8.2, DiscoverScore.Of(null, 4.1));
+
+    [Fact] public void With_neither_there_is_no_score() => Assert.Null(DiscoverScore.Of(null, null));
+
+    [Fact]
+    public void The_higher_score_comes_first_so_7_8_alone_beats_8_0_with_3_5()
+    {
+        var cards = Build([Film("rated", 8.0), Film("unrated", 7.8)], new() { ["rated"] = Rated(3.5) });
+
+        Assert.Equal("unrated rated", string.Join(" ", cards.Select(c => c.Film.Id)));
+    }
+
+    [Fact]
+    public void On_the_same_score_more_imdb_votes_come_first()
+    {
+        var cards = Build([Film("few", 8.0, votes: 6_000), Film("many", 8.0, votes: 600_000)]);
+
+        Assert.Equal("many few", string.Join(" ", cards.Select(c => c.Film.Id)));
+    }
+
+    [Fact]
+    public void A_film_with_no_score_comes_last()
+    {
+        var cards = Build([Film("none", imdb: null), Film("low", 3.0)]);
+
+        Assert.Equal("low none", string.Join(" ", cards.Select(c => c.Film.Id)));
+    }
+
+    // ── One card per film ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_film_on_two_of_your_services_is_one_card_naming_both()
+    {
+        var cards = Build([Film("both", services: [8, 9])]);
+
+        Assert.Equal("Netflix, Amazon Prime Video", string.Join(", ", cards.Single().Services.Select(s => s.Name)));
+    }
+
+    [Fact]
+    public void A_film_listed_twice_is_still_one_card()
+    {
+        var cards = Build([Film("twice"), Film("twice")]);
+
+        Assert.Single(cards);
+    }
+
+    [Fact]
+    public void A_skipped_film_has_no_card()
+    {
+        var cards = Build([Film("kept"), Film("skipped")], skipped: new HashSet<string> { "skipped" });
+
+        Assert.Equal("kept", cards.Single().Film.Id);
+    }
+
+    [Fact]
+    public void A_film_on_the_watchlist_is_marked_by_its_justwatch_id_and_one_not_on_it_is_not()
+    {
+        var cards = Build([Film("tm1"), Film("tm2")], watchlist: new HashSet<string> { "tm1" });
+
+        Assert.Equal("tm1:True tm2:False", string.Join(" ", cards.OrderBy(c => c.Film.Id).Select(c => $"{c.Film.Id}:{c.OnWatchlist}")));
+    }
+
+    [Fact]
+    public void Genres_are_named() =>
+        Assert.Equal("Animation, Drama, War & Military",
+            string.Join(", ", Build([new CatalogueFilm { Id = "tm1", Genres = ["ani", "drm", "war"], Services = [8] }]).Single().Genres));
+
+    [Fact] public void A_genre_not_known_shows_its_code() => Assert.Equal("xyz", Genre.Name("xyz"));
+
+    // ── Leaving dates ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_service_with_a_leaving_date_says_it_and_within_the_leaving_soon_days_is_marked()
+    {
+        var film = Film("tm1", services: [8, 9]);
+        film.Leaving[8] = new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc);   // 7 days away
+        film.Leaving[9] = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc);   // 21 days away
+
+        var card = Build([film], leavingSoonDays: 14).Single();
+
+        Assert.Equal("Netflix · leaves 10 Dec:True, Amazon Prime Video · leaves 24 Dec:False",
+            string.Join(", ", card.Services.Select(s => $"{DiscoverList.Say(s)}:{s.LeavingSoon}")));
+    }
+
+    [Fact]
+    public void A_date_already_past_is_not_leaving_soon()
+    {
+        var film = Film("tm1");
+        film.Leaving[8] = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.False(Build([film]).Single().LeavingSoon);
+    }
+
+    [Fact]
+    public void A_film_with_no_leaving_date_shows_its_services_with_no_date() =>
+        Assert.Equal("Netflix", DiscoverList.Say(Build([Film("tm1")]).Single().Services.Single()));
+
+    [Fact]
+    public async Task From_a_recorded_catalogue_page_with_offers_each_of_your_services_keeps_its_earliest_leaving_date()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json(Fixture.Read("justwatch-catalogue-with-offers.json")));
+        var client = new JustWatchClient(new HttpClient(http), "GB", new JustWatchCache(_temp.File("cache.json"), 7),
+            time: new FixedClock(Now, instantWaits: true));
+
+        var catalogue = await client.GetCatalogueAsync(
+            [new Package { PackageId = 8, ShortName = "nfx", ClearName = "Netflix" }, new Package { PackageId = 9, ShortName = "amp", ClearName = "Amazon Prime Video" }],
+            5000);
+
+        // The Prestige leaves Netflix on 10 Dec; Fight Club leaves Prime on 24 Dec; the other services (1825, 1899…)
+        // aren't mine and Spirited Away has no date.
+        Assert.Equal("Fight Club: 9=2026-12-24 | Spirited Away:  | The Prestige: 8=2026-12-10",
+            string.Join(" | ", catalogue.Films.OrderBy(f => f.Title).Select(f =>
+                $"{f.Title}: {string.Join(",", f.Leaving.OrderBy(l => l.Key).Select(l => $"{l.Key}={l.Value:yyyy-MM-dd}"))}")));
+    }
+
+    [Fact]
+    public void A_catalogue_saved_before_leaving_dates_were_fetched_is_fetched_again()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        File.WriteAllText(data.CatalogueFile,
+            """{"FetchedAt":"2026-12-03T08:00:00+00:00","Region":"GB","Services":["8"],"MinImdbVotes":5000,"Films":[{"Id":"tm1","Title":"x","Services":[8]}]}""");
+
+        Assert.False(new CatalogueStore(data).Load().IsCurrent("GB", ["8"], 5000, new FixedClock(Now)));
+    }
+
+    // ── Filters ────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void The_service_filter_keeps_films_on_that_service()
+    {
+        var cards = Build([Film("netflix", services: [8]), Film("prime", services: [9]), Film("both", services: [8, 9])]);
+
+        Assert.Equal("both prime", string.Join(" ", DiscoverList.Filter(cards, new DiscoverFilters(Service: 9)).Select(c => c.Film.Id).Order()));
+    }
+
+    [Fact]
+    public void The_running_time_filter_keeps_films_no_longer_and_those_with_no_running_time()
+    {
+        var cards = Build([Film("short", runtime: 90), Film("exact", runtime: 100), Film("long", runtime: 101), Film("unknown", runtime: null)]);
+
+        Assert.Equal("exact short unknown", string.Join(" ", DiscoverList.Filter(cards, new DiscoverFilters(MaxMinutes: 100)).Select(c => c.Film.Id).Order()));
+    }
+
+    [Fact]
+    public void The_score_filter_keeps_films_scoring_at_least_it_and_not_those_with_no_score()
+    {
+        var cards = Build([Film("high", 7.5), Film("exact", 7.0), Film("low", 6.9), Film("none", imdb: null)]);
+
+        Assert.Equal("exact high", string.Join(" ", DiscoverList.Filter(cards, new DiscoverFilters(MinScore: 7.0)).Select(c => c.Film.Id).Order()));
+    }
+
+    // ── Skipped films ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void A_skipped_film_is_kept_with_its_name_and_brought_back_by_id()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        new SkippedFilmStore(data).Skip(new CatalogueFilm { Id = "tm1", Title = "Heat", Year = 1995 }, Now);
+        var kept = new SkippedFilmStore(data).All().Single();
+
+        new SkippedFilmStore(data).BringBack("tm1");
+
+        Assert.Equal(("Heat", (int?)1995, 0), (kept.Title, kept.Year, new SkippedFilmStore(data).All().Count));
+    }
+}

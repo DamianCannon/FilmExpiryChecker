@@ -183,6 +183,9 @@ public class CatalogueNode
 {
     public string Id { get; set; } = string.Empty;
     public CatalogueContent? Content { get; set; }
+
+    /// <summary>Every offer for the film, on any service (#112): only the owner's are kept, for their leaving dates.</summary>
+    public List<Offer>? Offers { get; set; }
 }
 
 public class CatalogueContent

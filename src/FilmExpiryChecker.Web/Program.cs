@@ -41,6 +41,8 @@ builder.Services.AddHostedService(services => services.GetRequiredService<Refres
 builder.Services.AddSingleton<CurrentSettings>();
 builder.Services.AddSingleton<ServiceCatalog>();
 builder.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();
+// Discover (#112): unseen films on the owner's services, best first.
+builder.Services.AddSingleton<FilmExpiryChecker.Web.Discover.DiscoverSource>();
 
 // In cinemas (#59): the nearby cinemas' suggestions, read when the page opens and after each daily refresh.
 builder.Services.AddSingleton(services => new CinemaSuggestions(services.GetRequiredService<HttpClient>(),

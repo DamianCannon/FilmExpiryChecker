@@ -1,0 +1,235 @@
+@page "/discover"
+@using System.Globalization
+@using FilmExpiryChecker.Discover
+@using FilmExpiryChecker.Reporting
+@using FilmExpiryChecker.Storage
+@using FilmExpiryChecker.Web.Components.Results
+@using FilmExpiryChecker.Web.Discover
+@using FilmExpiryChecker.Web.Refresh
+@using FilmExpiryChecker.Web.Settings
+@implements IDisposable
+@inject DiscoverSource Source
+@inject CurrentSettings Current
+@inject LatestResults Latest
+@inject DataFolder Data
+@inject TimeProvider Time
+
+<PageTitle>Film Expiry Checker — Discover</PageTitle>
+
+<h1>Discover</h1>
+<p class="hint">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read.</p>
+
+@if (!_view.HasCatalogue)
+{
+    <p class="discover-none">Nothing to discover yet. The next refresh lists the films on your services.</p>
+}
+else
+{
+    <div class="discover-filters">
+        <label>Service
+            <select id="discover-service" @bind="_service" @bind:after="FiltersChanged">
+                <option value="">All your services</option>
+                @foreach (var (id, name) in _view.Services)
+                {
+                    <option value="@id.ToString(CultureInfo.InvariantCulture)">@name</option>
+                }
+            </select>
+        </label>
+        <label>Longest
+            <select id="discover-minutes" @bind="_minutes" @bind:after="FiltersChanged">
+                <option value="">Any length</option>
+                @foreach (var m in MinuteChoices)
+                {
+                    <option value="@m.ToString(CultureInfo.InvariantCulture)">@Length(m)</option>
+                }
+            </select>
+        </label>
+        <label>Lowest score
+            <select id="discover-score" @bind="_score" @bind:after="FiltersChanged">
+                <option value="">Any score</option>
+                @foreach (var s in ScoreChoices)
+                {
+                    <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)">@s.ToString("0.0", CultureInfo.InvariantCulture)</option>
+                }
+            </select>
+        </label>
+        <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")</span>
+    </div>
+
+    @if (_shown.Count == 0)
+    {
+        <p class="discover-none">No films match these filters.</p>
+    }
+    <div class="discover-cards">
+        @foreach (var card in _shown.Take(_showing))
+        {
+            <article class="film-card @(card.LeavingSoon ? "film-card--leaving" : "")" @key="card.Film.Id" data-film="@card.Film.Id">
+                @if (card.PosterUrl is { } poster)
+                {
+                    <img class="poster" src="@poster" alt="" loading="lazy" width="111" height="164" />
+                }
+                else
+                {
+                    <div class="poster poster--none" aria-hidden="true"></div>
+                }
+                <div class="film-card-body">
+                    <h2>
+                        <a href="@TitleLink(card)" target="_blank" rel="noopener">@card.Film.Title</a>
+                        @if (card.Film.Year is { } year)
+                        {
+                            <span class="year">(@year)</span>
+                        }
+                        <span class="score" title="Score out of 10">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span>
+                    </h2>
+                    <p class="facts">
+                        @if (card.Film.Runtime is { } runtime)
+                        {
+                            <span class="runtime">@Length(runtime)</span>
+                        }
+                        <span class="ratings">
+                            <Rating Source="IMDb" Score="card.Film.ImdbScore" Votes="card.Film.ImdbVotes" Named="true"
+                                    Href="@(card.Film.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
+                            <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" />
+                        </span>
+                        @if (card.OnWatchlist)
+                        {
+                            <span class="badge on-watchlist">On your watchlist</span>
+                        }
+                    </p>
+                    <p class="services">
+                        @foreach (var service in card.Services)
+                        {
+                            <span class="service @(service.LeavingSoon ? "service--leaving" : "")">@DiscoverList.Say(service)</span>
+                        }
+                    </p>
+                    @if (card.Genres.Count > 0)
+                    {
+                        <p class="genres">@string.Join(" · ", card.Genres)</p>
+                    }
+                    @if (card.Film.Synopsis is { Length: > 0 } synopsis)
+                    {
+                        <p class="synopsis">@synopsis</p>
+                    }
+                    <p class="card-actions">
+                        @if (card.TrailerUrl is { } trailer)
+                        {
+                            <a class="trailer" href="@trailer" target="_blank" rel="noopener">Trailer</a>
+                        }
+                        <button type="button" class="skip" @onclick="() => Skip(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Skip</button>
+                    </p>
+                </div>
+            </article>
+        }
+    </div>
+    @if (_shown.Count > _showing)
+    {
+        <p class="show-more"><button type="button" @onclick="ShowMore">Show @Math.Min(PageSize, _shown.Count - _showing) more</button></p>
+    }
+}
+
+@if (_view.Skipped.Count > 0)
+{
+    <details class="skipped">
+        <summary>Skipped (@_view.Skipped.Count)</summary>
+        <ul>
+            @foreach (var film in _view.Skipped)
+            {
+                <li @key="film.Id">@film.Title@(film.Year is { } y ? $" ({y})" : "")
+                    <button type="button" class="bring-back" @onclick="() => BringBack(film.Id)">Bring back</button>
+                </li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    /// <summary>How many cards show at once; "Show more" adds as many again.</summary>
+    public const int PageSize = 60;
+
+    private static readonly int[] MinuteChoices = [90, 100, 120, 150];
+    private static readonly double[] ScoreChoices = [6.0, 6.5, 7.0, 7.5, 8.0];
+
+    private DiscoverView _view = new([], [], [], false);
+    private List<DiscoverCard> _shown = [];
+    private int _showing = PageSize;
+    private string _service = "", _minutes = "", _score = "";
+
+    protected override void OnInitialized()
+    {
+        var display = Current.Load().Display;
+        _service = display.DiscoverService?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _minutes = display.DiscoverMaxMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _score = display.DiscoverMinScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
+        Reload();
+        Latest.Changed += OnChanged;
+        Current.Changed += OnChanged;
+    }
+
+    private DiscoverFilters Filters()
+    {
+        int? service = int.TryParse(_service, CultureInfo.InvariantCulture, out var s) ? s : null;
+        // A remembered service that's no longer one of yours is All.
+        if (service is { } id && _view.Services.All(x => x.PackageId != id))
+        {
+            service = null;
+            _service = "";
+        }
+        return new DiscoverFilters(
+            service,
+            int.TryParse(_minutes, CultureInfo.InvariantCulture, out var m) ? m : null,
+            double.TryParse(_score, CultureInfo.InvariantCulture, out var sc) ? sc : null);
+    }
+
+    private void Reload()
+    {
+        _view = Source.Load();
+        _shown = DiscoverList.Filter(_view.Cards, Filters());
+    }
+
+    private void FiltersChanged()
+    {
+        var filters = Filters();
+        _shown = DiscoverList.Filter(_view.Cards, filters);
+        _showing = PageSize;
+        Current.Remember(d =>
+        {
+            d.DiscoverService = filters.Service;
+            d.DiscoverMaxMinutes = filters.MaxMinutes;
+            d.DiscoverMinScore = filters.MinScore;
+        });
+    }
+
+    private void ShowMore() => _showing += PageSize;
+
+    private void Skip(CatalogueFilm film)
+    {
+        new SkippedFilmStore(Data).Skip(film, Time.GetUtcNow());
+        Reload();
+    }
+
+    private void BringBack(string id)
+    {
+        new SkippedFilmStore(Data).BringBack(id);
+        Reload();
+    }
+
+    private static string TitleLink(DiscoverCard card) =>
+        card.LetterboxdSlug is { } slug ? $"https://letterboxd.com/film/{slug}/"
+        : card.Film.Path is { Length: > 0 } path ? $"https://www.justwatch.com{path}"
+        : $"https://letterboxd.com/search/{Uri.EscapeDataString(card.Film.Title)}/";
+
+    /// <summary>"1h 52m", "45m".</summary>
+    private static string Length(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Reload();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Latest.Changed -= OnChanged;
+        Current.Changed -= OnChanged;
+    }
+}

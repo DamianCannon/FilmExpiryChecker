@@ -1,0 +1,608 @@
+{
+  "data": {
+    "popularTitles": {
+      "totalCount": 3,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": ""
+      },
+      "edges": [
+        {
+          "node": {
+            "id": "tm42409",
+            "content": {
+              "title": "Fight Club",
+              "originalReleaseYear": 1999,
+              "runtime": 139,
+              "shortDescription": "A ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy. Their concept catches on, with underground \"fight clubs\" forming in every town, until an eccentric gets in the way and ignites an out-of-control spiral toward oblivion.",
+              "posterUrl": "/poster/210852313/{profile}/fight-club.{format}",
+              "fullPath": "/uk/movie/fight-club",
+              "genres": [
+                {
+                  "shortName": "crm"
+                },
+                {
+                  "shortName": "drm"
+                },
+                {
+                  "shortName": "trl"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt0137523",
+                "tmdbId": "550"
+              },
+              "scoring": {
+                "imdbScore": 8.8,
+                "imdbVotes": 2688806.0
+              }
+            },
+            "offers": [
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-24",
+                "package": {
+                  "packageId": 9
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-24",
+                "package": {
+                  "packageId": 9
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1825
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1825
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 591
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 591
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-24",
+                "package": {
+                  "packageId": 2100
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-24",
+                "package": {
+                  "packageId": 2100
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-09-23",
+                "package": {
+                  "packageId": 1899
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-09-23",
+                "package": {
+                  "packageId": 1899
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 130
+                }
+              }
+            ]
+          }
+        },
+        {
+          "node": {
+            "id": "tm48297",
+            "content": {
+              "title": "Spirited Away",
+              "originalReleaseYear": 2001,
+              "runtime": 125,
+              "shortDescription": "A young girl, Chihiro, becomes trapped in a strange new world of spirits. When her parents undergo a mysterious transformation, she must call upon the courage she never knew she had to free her family.",
+              "posterUrl": "/poster/355163221/{profile}/spirited-away.{format}",
+              "fullPath": "/uk/movie/spirited-away",
+              "genres": [
+                {
+                  "shortName": "act"
+                },
+                {
+                  "shortName": "ani"
+                },
+                {
+                  "shortName": "fnt"
+                },
+                {
+                  "shortName": "fml"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt0245429",
+                "tmdbId": "129"
+              },
+              "scoring": {
+                "imdbScore": 8.6,
+                "imdbVotes": 995561
+              }
+            },
+            "offers": [
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 130
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 130
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              }
+            ]
+          }
+        },
+        {
+          "node": {
+            "id": "tm22747",
+            "content": {
+              "title": "The Prestige",
+              "originalReleaseYear": 2006,
+              "runtime": 128,
+              "shortDescription": "A mysterious story of two magicians whose intense rivalry leads them on a life-long battle for supremacy -- full of obsession, deceit and jealousy with dangerous and deadly consequences.",
+              "posterUrl": "/poster/55085098/{profile}/the-prestige.{format}",
+              "fullPath": "/uk/movie/the-prestige",
+              "genres": [
+                {
+                  "shortName": "drm"
+                },
+                {
+                  "shortName": "trl"
+                },
+                {
+                  "shortName": "scf"
+                }
+              ],
+              "externalIds": {
+                "imdbId": "tt0482571",
+                "tmdbId": "1124"
+              },
+              "scoring": {
+                "imdbScore": 8.5,
+                "imdbVotes": 1644999.0
+              }
+            },
+            "offers": [
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-10",
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-10",
+                "package": {
+                  "packageId": 8
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-03-25",
+                "package": {
+                  "packageId": 1825
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-03-25",
+                "package": {
+                  "packageId": 1825
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-03-25",
+                "package": {
+                  "packageId": 1825
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 591
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": null,
+                "package": {
+                  "packageId": 591
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-10",
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2026-12-10",
+                "package": {
+                  "packageId": 1796
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-03-25",
+                "package": {
+                  "packageId": 1899
+                }
+              },
+              {
+                "monetizationType": "FLATRATE",
+                "availableTo": "2027-03-25",
+                "package": {
+                  "packageId": 1899
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "RENT",
+                "availableTo": null,
+                "package": {
+                  "packageId": 130
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 10
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 2
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 35
+                }
+              },
+              {
+                "monetizationType": "BUY",
+                "availableTo": null,
+                "package": {
+                  "packageId": 130
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
