@@ -34,11 +34,11 @@ public static class Background
 
     /// <summary>
     /// The notification area only for an app the launcher started: one started some other way can't be stopped from
-    /// there, so a Quit in its menu would do nothing.
+    /// there, so a Quit in its menu would do nothing. Windows shutting down or signing out stops it, whatever the setting.
     /// </summary>
-    public static OnClose WhenWindowCloses(bool keepRunning, bool launcherStartedIt) =>
+    public static OnClose WhenWindowCloses(bool keepRunning, bool launcherStartedIt, bool windowsEnding = false) =>
         !launcherStartedIt ? OnClose.LeaveRunning
-        : keepRunning ? OnClose.ToTray
+        : keepRunning && !windowsEnding ? OnClose.ToTray
         : OnClose.StopTheApp;
 
     /// <summary>The choices in settings.json; off if the file is missing or can't be read.</summary>

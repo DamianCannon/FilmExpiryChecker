@@ -21,6 +21,9 @@ public sealed class BackgroundLaunchingSpecs : IDisposable
     [Fact] public void With_keep_running_off_closing_the_window_stops_the_app() =>
         Assert.Equal(OnClose.StopTheApp, Background.WhenWindowCloses(keepRunning: false, launcherStartedIt: true));
 
+    [Fact] public void Windows_shutting_down_stops_the_app_even_with_keep_running_on() =>
+        Assert.Equal(OnClose.StopTheApp, Background.WhenWindowCloses(keepRunning: true, launcherStartedIt: true, windowsEnding: true));
+
     [Fact] public void An_app_started_some_other_way_is_left_running_whatever_the_setting() =>
         Assert.Equal(OnClose.LeaveRunning, Background.WhenWindowCloses(keepRunning: true, launcherStartedIt: false));
 

@@ -16,6 +16,7 @@ internal sealed class AppWindow : Form
     private readonly WebView2 _view = new() { Dock = DockStyle.Fill };
     private readonly Uri _address;
     private readonly string _folder;
+    private bool _closed;
 
     public AppWindow(Uri address, Icon icon, string folder)
     {
@@ -26,6 +27,7 @@ internal sealed class AppWindow : Form
         Placement.Restore(this, Path.Combine(folder, "window.json"));
         Load += async (_, _) => await OpenAsync();
         FormClosing += (_, _) => Placement.Save(this, Path.Combine(folder, "window.json"));
+        FormClosed += (_, _) => _closed = true;
     }
 
     /// <summary>Brought to the front and restored if minimised: Activate alone leaves it minimised.</summary>
@@ -38,26 +40,36 @@ internal sealed class AppWindow : Form
 
     private async Task OpenAsync()
     {
-        // Its own profile in LocalAppData: beside the exe may be read-only, and a rebuild would wipe it.
-        var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(_folder, "WebView2"));
-        await _view.EnsureCoreWebView2Async(environment);
-        var web = _view.CoreWebView2;
-        web.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(web.DocumentTitle) ? Launch.AppName : web.DocumentTitle;
-        // Away from the app: the usual browser, not this window.
-        web.NewWindowRequested += (_, e) =>
+        // Closed while WebView2 was still starting (#114: closing early used to end the launcher, so this never
+        // mattered; now the launcher stays in the notification area): what's left of the opening is dropped.
+        try
         {
-            e.Handled = true;
-            OpenOutside(e.Uri);
-        };
-        web.NavigationStarting += (_, e) =>
-        {
-            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var to) && to.Authority != _address.Authority && to.Scheme is "http" or "https")
+            // Its own profile in LocalAppData: beside the exe may be read-only, and a rebuild would wipe it.
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(_folder, "WebView2"));
+            if (_closed || IsDisposed) return;
+            await _view.EnsureCoreWebView2Async(environment);
+            if (_closed || IsDisposed) return;
+            var web = _view.CoreWebView2;
+            web.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(web.DocumentTitle) ? Launch.AppName : web.DocumentTitle;
+            // Away from the app: the usual browser, not this window.
+            web.NewWindowRequested += (_, e) =>
             {
-                e.Cancel = true;
+                e.Handled = true;
                 OpenOutside(e.Uri);
-            }
-        };
-        web.Navigate(_address.ToString());
+            };
+            web.NavigationStarting += (_, e) =>
+            {
+                if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var to) && to.Authority != _address.Authority && to.Scheme is "http" or "https")
+                {
+                    e.Cancel = true;
+                    OpenOutside(e.Uri);
+                }
+            };
+            web.Navigate(_address.ToString());
+        }
+        catch (Exception) when (_closed || IsDisposed || Disposing)
+        {
+        }
     }
 
     private static void OpenOutside(string uri)

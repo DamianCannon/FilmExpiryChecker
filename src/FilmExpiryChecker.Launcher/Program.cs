@@ -54,6 +54,10 @@ internal static class Program
         signIn.Sync();
 
         ApplicationConfiguration.Initialize();
+        // An error the launcher didn't foresee goes to its log, not a dialog: in the notification area a dialog would
+        // sit unseen while the app runs with no way to quit it (#114).
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => Log($"Unexpected error, carried on: {e.Exception}");
         using var icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("app.ico")!);
         using var context = new Opening(Repository.Root(AppContext.BaseDirectory), appArguments, folder, logs, icon, bringForward,
             Named(@"Local\FilmExpiryChecker.Refresh"), launcherArguments.Contains(Background.Argument), signIn, Log);
@@ -304,20 +308,21 @@ internal sealed class Opening : ApplicationContext
         if (_tray is not null) _tray.Visible = false;
         _phase = Phase.Open;
         _window = new AppWindow(_app!.Address, _icon, _folder);
-        _window.FormClosed += async (_, _) => await ClosedAsync();
+        _window.FormClosed += async (_, e) => await ClosedAsync(e.CloseReason);
         _window.Show();
         _window.BringForward();
-        _starting.Hide();
+        if (!_starting.IsDisposed) _starting.Hide();
     }
 
     // The window closed: to the notification area if the setting says so (read now, as it may have just changed),
     // else the app is stopped if the launcher started it; one started some other way is left running.
-    private async Task ClosedAsync()
+    private async Task ClosedAsync(CloseReason reason)
     {
         _window = null;
         if (_phase == Phase.ClosingDown) return;
         _signIn.Sync();
-        var onClose = Background.WhenWindowCloses(_signIn.Choice().KeepRunning, _started && _app is not null);
+        var onClose = Background.WhenWindowCloses(_signIn.Choice().KeepRunning, _started && _app is not null,
+            windowsEnding: reason == CloseReason.WindowsShutDown);
         _log($"Window closed: {onClose}.");
         switch (onClose)
         {
@@ -345,7 +350,7 @@ internal sealed class Opening : ApplicationContext
     private void EnterTray()
     {
         _phase = Phase.InTray;
-        _starting.Hide();
+        if (!_starting.IsDisposed) _starting.Hide();
         _tray ??= MakeTray();
         _tray.Visible = true;
         if (!_toldAboutTray && !_background)
@@ -375,8 +380,11 @@ internal sealed class Opening : ApplicationContext
         _phase = Phase.ClosingDown;
         if (_tray is not null) _tray.Visible = false;
         _log("Quit from the notification area.");
-        _starting.Step($"Stopping {Launch.AppName}… If it has work under way, that finishes first.");
-        _starting.Show();
+        if (!_starting.IsDisposed)
+        {
+            _starting.Step($"Stopping {Launch.AppName}… If it has work under way, that finishes first.");
+            _starting.Show();
+        }
         await _app!.StopAsync();
         _log("Stopped.");
         ExitThread();
