@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FilmExpiryChecker.Discover;
 using FilmExpiryChecker.Letterboxd;
+using FilmExpiryChecker.Reporting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -159,6 +160,11 @@ public class JustWatchClient
                             externalIds { imdbId tmdbId }
                             scoring { imdbScore imdbVotes }
                         }
+                        offers(country: $country, platform: WEB) {
+                            monetizationType
+                            availableTo
+                            package { packageId }
+                        }
                     }
                 }
             }
@@ -175,7 +181,8 @@ public class JustWatchClient
         IProgress<int>? progress = null, CancellationToken ct = default)
     {
         var films = new Dictionary<string, CatalogueFilm>();
-        var catalogue = new Catalogue { MinImdbVotes = minImdbVotes, Region = _region };
+        var catalogue = new Catalogue { Format = Catalogue.CurrentFormat, MinImdbVotes = minImdbVotes, Region = _region };
+        var mine = services.Select(s => s.PackageId).ToHashSet();
         var lastYear = _time.GetUtcNow().Year + 1;
         var done = 0;
         foreach (var service in services)
@@ -183,7 +190,7 @@ public class JustWatchClient
             if (!string.IsNullOrEmpty(service.ShortName))
             {
                 var ids = new HashSet<string>();
-                await FetchYearsAsync(service, minImdbVotes, FirstYear, lastYear, films, ids, ct);
+                await FetchYearsAsync(service, minImdbVotes, FirstYear, lastYear, films, ids, mine, ct);
                 catalogue.PerService[service.ClearName] = ids.Count;
             }
             else
@@ -197,14 +204,14 @@ public class JustWatchClient
     }
 
     private async Task FetchYearsAsync(Package service, int minVotes, int from, int to,
-        Dictionary<string, CatalogueFilm> films, HashSet<string> ids, CancellationToken ct)
+        Dictionary<string, CatalogueFilm> films, HashSet<string> ids, IReadOnlySet<int> mine, CancellationToken ct)
     {
         var page = await CataloguePageAsync(service.ShortName, minVotes, from, to, null, ct);
         if (page.TotalCount > ListCap && from < to)
         {
             var middle = from + (to - from) / 2;
-            await FetchYearsAsync(service, minVotes, from, middle, films, ids, ct);
-            await FetchYearsAsync(service, minVotes, middle + 1, to, films, ids, ct);
+            await FetchYearsAsync(service, minVotes, from, middle, films, ids, mine, ct);
+            await FetchYearsAsync(service, minVotes, middle + 1, to, films, ids, mine, ct);
             return;
         }
         if (page.TotalCount > ListCap)
@@ -217,7 +224,7 @@ public class JustWatchClient
             {
                 ids.Add(node.Id);
                 if (!films.TryGetValue(node.Id, out var film))
-                    films[node.Id] = film = ToFilm(node);
+                    films[node.Id] = film = ToFilm(node, mine);
                 if (!film.Services.Contains(service.PackageId)) film.Services.Add(service.PackageId);
             }
             if (page.PageInfo is not { HasNextPage: true, EndCursor: { Length: > 0 } cursor } || page.Edges.Count == 0) return;
@@ -225,9 +232,14 @@ public class JustWatchClient
         }
     }
 
-    private static CatalogueFilm ToFilm(CatalogueNode node)
+    private static CatalogueFilm ToFilm(CatalogueNode node, IReadOnlySet<int> mine)
     {
         var c = node.Content!;
+        // JustWatch lists an offer more than once (for each quality): one date per service, the earliest.
+        var leaving = (node.Offers ?? [])
+            .Where(o => mine.Contains(o.PackageId) && OfferKinds.Of(o.MonetizationType).IsStreamable() && o.ExpiryDate is not null)
+            .GroupBy(o => o.PackageId)
+            .ToDictionary(g => g.Key, g => g.Min(o => o.ExpiryDate!.Value));
         return new CatalogueFilm
         {
             Id = node.Id,
@@ -242,6 +254,7 @@ public class JustWatchClient
             Genres = (c.Genres ?? []).Select(g => g.ShortName).Where(g => g.Length > 0).ToList(),
             Poster = c.PosterUrl,
             Path = c.FullPath,
+            Leaving = leaving,
         };
     }
 

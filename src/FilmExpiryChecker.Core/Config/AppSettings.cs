@@ -79,6 +79,14 @@ public class DisplaySettings
     /// <summary>The Results groups folded away, by name (#90); null until one is opened or folded, for the usual ones.</summary>
     public List<string>? FoldedGroups { get; set; }
 
+    /// <summary>Discover's filters, as last left (#112): a service's package ID, the longest running time in minutes,
+    /// and the lowest score out of 10. Null for any.</summary>
+    public int? DiscoverService { get; set; }
+
+    public int? DiscoverMaxMinutes { get; set; }
+
+    public double? DiscoverMinScore { get; set; }
+
     /// <summary>The named value, or <paramref name="usual"/> if it isn't one.</summary>
     public static T Parse<T>(string name, T usual) where T : struct, Enum =>
         Enum.TryParse<T>(name, ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : usual;

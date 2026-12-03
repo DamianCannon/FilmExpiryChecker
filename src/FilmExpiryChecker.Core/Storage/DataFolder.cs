@@ -32,6 +32,9 @@ public sealed class DataFolder
 
     /// <summary>What each Discover film's Letterboxd page said, by JustWatch ID (#110).</summary>
     public string DiscoverLetterboxdFile => Path.Combine(CacheFolder, "discover-letterboxd.json");
+
+    /// <summary>The films skipped on Discover (#112): the owner's choices, so beside the settings, not in the cache.</summary>
+    public string SkippedFilmsFile => Path.Combine(Root, "skipped-films.json");
     public string RunsFolder => Path.Combine(Root, "runs");
     public string ReportsFolder => Path.Combine(Root, "reports");
     public string LogsFolder => Path.Combine(Root, "logs");
