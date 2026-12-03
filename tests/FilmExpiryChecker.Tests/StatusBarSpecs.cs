@@ -25,6 +25,15 @@ internal sealed class FakeRefreshStatus : IRefreshStatus
 
     public bool AskedAfterCurrent { get; private set; }
 
+    /// <summary>Batches of Discover's ratings asked for (#110), counted apart from refreshes.</summary>
+    public int BatchRequests { get; private set; }
+
+    public bool RequestDiscoverBatch()
+    {
+        BatchRequests++;
+        return true;
+    }
+
     /// <summary>Changes the state from a background thread, as the real service does.</summary>
     public Task Push(RefreshState state) => Task.Run(() =>
     {

@@ -25,7 +25,7 @@ public sealed class ScheduledWorkSpecs : IDisposable
         var settings = SettingsStore.Load(data.SettingsFile);
         settings.Letterboxd.Username = "example-user";
         SettingsStore.Save(data.SettingsFile, settings);
-        return new ScheduledWork(new AutoRefresh(_refresh, data, clock), clock, NullLogger<ScheduledWork>.Instance);
+        return new ScheduledWork(new AutoRefresh(_refresh, data, clock), _refresh, clock, NullLogger<ScheduledWork>.Instance);
     }
 
     [Fact]

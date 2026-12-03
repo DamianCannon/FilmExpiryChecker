@@ -48,8 +48,11 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
         if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
         {
             if (afterCurrent) Volatile.Write(ref _again, 1);
+            // Noted for a batch, which is only extra: a refresh asked for while one runs follows it, whoever asked.
+            Volatile.Write(ref _askedWhileBusy, 1);
             return false;
         }
+        Volatile.Write(ref _askedWhileBusy, 0);
 
         Interlocked.Increment(ref _runsStarted);
         SetState(new RefreshState.Running(RunStep.ReadingWatchlist, 0, null, _time.GetUtcNow(), State.LastSuccess));
@@ -58,6 +61,21 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
     }
 
     private int _runsStarted;
+
+    /// <summary>1 from a batch being asked for until it has finished: what the one running is.</summary>
+    private int _batch;
+
+    /// <summary>1 once a refresh was asked for while busy: a batch then hands over to one.</summary>
+    private int _askedWhileBusy;
+
+    public bool RequestDiscoverBatch()
+    {
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return false;
+        Volatile.Write(ref _askedWhileBusy, 0);
+        Volatile.Write(ref _batch, 1);
+        _requested.Release();
+        return true;
+    }
 
     /// <summary>How many refreshes have started since the app did: so a spec can tell that no more started (#85).</summary>
     public int RunsStarted => Volatile.Read(ref _runsStarted);
@@ -75,7 +93,8 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
             while (true)
             {
                 await _requested.WaitAsync(stopping);
-                await RefreshOnceAsync(stopping);
+                if (Volatile.Read(ref _batch) == 1) await BatchOnceAsync(stopping);
+                else await RefreshOnceAsync(stopping);
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -137,6 +156,39 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
         // One asked for while this ran (settings changed under it) starts now. Checked after clearing _busy, so a
         // request arriving at any moment is either seen here or starts a refresh itself: never lost, never two.
         if (Interlocked.Exchange(ref _again, 0) == 1 && !stopping.IsCancellationRequested)
+            RequestRefresh();
+    }
+
+    /// <summary>
+    /// One batch of Discover's ratings (#110). Its progress shows as running, then the state it had before comes
+    /// back: a batch isn't a refresh, so it changes neither when the last one succeeded nor whether it failed.
+    /// </summary>
+    private async Task BatchOnceAsync(CancellationToken stopping)
+    {
+        var before = State;
+        var shown = false;
+        var startedAt = _time.GetUtcNow();
+        try
+        {
+            var progress = new Relay<RunProgress>(p =>
+            {
+                shown = true;
+                SetState(new RefreshState.Running(p.Step, p.Done, p.Total, startedAt, before.LastSuccess));
+            });
+            await new CheckRunner(_http, _data, _loggers, _time)
+                .ReadDiscoverRatingsAsync(SettingsStore.Load(_data.SettingsFile), progress, stopping);
+        }
+        catch (Exception unexpected)
+        {
+            _log.LogError(unexpected, "Discover's ratings failed unexpectedly.");
+        }
+
+        if (shown) SetState(before);
+        Volatile.Write(ref _batch, 0);
+        Volatile.Write(ref _busy, 0);
+        // Both cleared (no short cut): a refresh asked for at any moment of the batch follows it, never lost.
+        var asked = (Interlocked.Exchange(ref _again, 0) | Interlocked.Exchange(ref _askedWhileBusy, 0)) == 1;
+        if (asked && !stopping.IsCancellationRequested)
             RequestRefresh();
     }
 

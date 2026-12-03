@@ -30,6 +30,10 @@ public enum RunStep
 
     /// <summary>Saving the cache.</summary>
     Saving,
+
+    /// <summary>Reading a batch of Letterboxd pages for Discover's films, after the run is saved (#110). <c>Done</c> of
+    /// <c>Total</c> counts all the films still to see, not just this batch: "450 of 1,572".</summary>
+    ReadingDiscoverRatings,
 }
 
 /// <summary>Where a run has got to. <c>Total</c> is null where it isn't known yet.</summary>
@@ -113,6 +117,9 @@ public sealed class CheckRunner(
 
         // 6. Keep the run itself, raw offers and all, so it can be shown and regrouped later
         var run = SaveRun(settings, watchlist, services, checkedFilms, pages.Cache, log);
+
+        // 7. A batch of Discover's Letterboxd ratings (#110): after the run is saved, so it can't hold up or lose it
+        await ReadDiscoverRatingsAsync(settings, scraper, pages.Cache, progress, log, ct);
         return new RunResult { Outcome = RunOutcome.Completed, Films = run.Group(_time), ServiceCount = services.Count, Run = run };
     }
 
@@ -266,6 +273,39 @@ public sealed class CheckRunner(
         {
             log.LogWarning("Couldn't list the films on your services for Discover ({Message}); the last list is kept.", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// One batch of Discover's Letterboxd ratings on its own, as the hourly check runs it (#110). Like the batch at
+    /// the end of a refresh, it never fails: what it couldn't read waits for the next one.
+    /// </summary>
+    public async Task<RatingBatch?> ReadDiscoverRatingsAsync(AppSettings settings, IProgress<RunProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        var log = _loggers.CreateLogger<CheckRunner>();
+        var scraper = new LetterboxdScraper(http, settings.Letterboxd.Username, _loggers.CreateLogger<LetterboxdScraper>(), _time);
+        return await ReadDiscoverRatingsAsync(settings, scraper, new FilmPageCache(data, _loggers.CreateLogger<FilmPageCache>()),
+            progress, log, ct);
+    }
+
+    private async Task<RatingBatch?> ReadDiscoverRatingsAsync(AppSettings settings, LetterboxdScraper scraper, FilmPageCache pages,
+        IProgress<RunProgress>? progress, ILogger log, CancellationToken ct)
+    {
+        try
+        {
+            return await new DiscoverRatings(scraper, data, pages, _time, _loggers.CreateLogger<DiscoverRatings>())
+                .ReadBatchAsync(Math.Clamp(settings.Discover.RatingsPerBatch, 1, 200), progress, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Stopping: what was read is saved; the rest waits. The refresh itself is already saved and stands.
+            log.LogInformation("Discover's ratings stopped part-way; the rest are read next time.");
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning("Couldn't read Discover's Letterboxd ratings ({Message}); they're tried again next time.", ex.Message);
+        }
+        return null;
     }
 
     private SavedRun SaveRun(AppSettings settings, List<WatchlistFilm> watchlist, List<Package> services, CheckedFilms found,

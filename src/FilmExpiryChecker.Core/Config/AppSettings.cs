@@ -31,6 +31,10 @@ public class DiscoverSettings
 {
     /// <summary>Only films with at least this many IMDb votes are fetched: fewer, and the score means little.</summary>
     public int MinImdbVotes { get; set; } = 5000;
+
+    /// <summary>How many Letterboxd film pages one batch reads for Discover's ratings and trailers (#110): a batch runs
+    /// after each refresh and each hour, so a few a time keeps the app polite to Letterboxd.</summary>
+    public int RatingsPerBatch { get; set; } = 25;
 }
 
 public class LetterboxdSettings
