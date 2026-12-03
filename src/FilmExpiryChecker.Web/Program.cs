@@ -56,6 +56,7 @@ builder.Services.AddSingleton(services => new FamilyCalendar(services.GetRequire
 builder.Services.AddSingleton<AutoRefresh>();
 builder.Services.AddHostedService<AutoRefreshOnStart>();
 builder.Services.AddHostedService<ScheduledWork>();
+builder.Services.AddHostedService<RefreshOnSignal>();
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(30));
 
 
