@@ -77,7 +77,8 @@ else
                         <a href="@TitleLink(card)" target="_blank" rel="noopener">@card.Film.Title</a>
                         @if (card.Film.Year is { } year)
                         {
-                            <span class="year">(@year)</span>
+                            @* The space inside: whitespace alone between the title and the year would be trimmed away. *@
+                            <span class="year"> (@year)</span>
                         }
                         <span class="score" title="Score out of 10">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span>
                     </h2>
