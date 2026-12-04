@@ -84,10 +84,13 @@
 
 .services { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 /* A service name that opens the film there (#124). */
-a.service { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
-/* A film strip before a service that opens the film, as the play sign is before Trailer. */
-a.service::before { content: "🎞\FE0E"; display: inline-block; margin-right: 0.25rem; text-decoration: none; }
-a.service:hover { text-decoration: underline; }
+/* Trailer is styled the same (owner's review): black, a dotted underline, and its sign kept out of the underline. */
+a.service, a.trailer { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+/* A film strip before a service that opens the film, and a play sign before Trailer. */
+a.service::before, a.trailer::before { display: inline-block; margin-right: 0.25rem; text-decoration: none; }
+a.service::before { content: "🎞\FE0E"; }
+a.trailer::before { content: "▶\FE0E"; }
+a.service:hover, a.trailer:hover { text-decoration: underline; }
 .service--leaving { color: var(--amber-dark); background: var(--amber-light); border-radius: 4px; padding: 0 0.3rem; font-weight: 600; }
 .genres { color: var(--muted); }
 .synopsis {
@@ -98,7 +101,6 @@ a.service:hover { text-decoration: underline; }
 }
 
 .card-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.4rem !important; }
-.trailer { font-weight: 600; color: var(--accent); }
 .pin, .never, .not-now, .bring-back, .show-more button {
     font: inherit;
     font-size: 13px;
