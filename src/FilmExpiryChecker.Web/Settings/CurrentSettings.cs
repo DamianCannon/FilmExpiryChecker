@@ -45,7 +45,10 @@ public sealed class CurrentSettings(DataFolder data)
     /// <summary>Saves the settings and says what that means for the results.</summary>
     public SettingsEffect Save(AppSettings settings)
     {
-        lock (FileLocks.For(data.SettingsFile)) return SaveLocked(settings);
+        SettingsEffect effect;
+        lock (FileLocks.For(data.SettingsFile)) effect = SaveLocked(settings);
+        Changed?.Invoke();   // after the lock is let go, so a page reacting to it never waits on it
+        return effect;
     }
 
     private SettingsEffect SaveLocked(AppSettings settings)
@@ -56,8 +59,7 @@ public sealed class CurrentSettings(DataFolder data)
         tidy.JustWatch.MyServices = tidy.JustWatch.MyServices.Distinct().ToList();
 
         Write(tidy);
-        Changed?.Invoke();
-        return SettingsChange.Effect(before, tidy);
+       return SettingsChange.Effect(before, tidy);
     }
 
     /// <summary>

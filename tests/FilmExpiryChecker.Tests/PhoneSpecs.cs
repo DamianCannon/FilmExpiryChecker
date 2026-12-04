@@ -5,6 +5,7 @@ using FilmExpiryChecker.Discover;
 using FilmExpiryChecker.Storage;
 using FilmExpiryChecker.Web.Phone;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmExpiryChecker.Tests;
 
@@ -106,6 +107,19 @@ public sealed class PhoneSpecs : IDisposable
         Assert.Equal("127.0.0.1:5187 localhost:5090 *:5081",
             string.Join(" ", PhoneAccess.Endpoints("http://127.0.0.1:5187;http://localhost:5090", new PhoneSettings { Enabled = true, Port = PhonePort })!
                 .Select(e => $"{e.Host}:{e.Port}")));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_app_sets_up_where_it_listens_with_the_phone_on_or_off(bool phone)
+    {
+        using var app = App(phone);
+
+        // Kestrel's endpoints are only recorded here, not opened: the in-memory test server listens on nothing.
+        var options = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>();
+
+        Assert.Null(Record.Exception(() => options.Value));
+    }
 
     // ── Only the phone pages on the phone's port ───────────────────────────────
 
@@ -257,6 +271,20 @@ public sealed class PhoneSpecs : IDisposable
         Assert.Equal((303, true, true, false),
             (answer.Status, SettingsStore.Load(Data.SettingsFile).Display.DiscoverHideShorts,
              page.Body.Contains("id=\"film-tm1\"", StringComparison.Ordinal), page.Body.Contains("id=\"film-tm2\"", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("sp", "lp", false, true)]
+    [InlineData("lp", "sp", true, false)]
+    public async Task On_the_phone_the_last_of_sp_and_lp_lit_stays_lit(string first, string then, bool shortsShown, bool featuresShown)
+    {
+        using var app = App();
+
+        await Post(app, "toggle", which: first);
+        await Post(app, "toggle", which: then);
+        var display = SettingsStore.Load(Data.SettingsFile).Display;
+
+        Assert.Equal((shortsShown, featuresShown), (!display.DiscoverHideShorts, !display.DiscoverHideFeatures));
     }
 
     // ── Add to Home Screen ─────────────────────────────────────────────────────
