@@ -49,8 +49,22 @@ public sealed record DiscoverCard(
     public bool IsOn(int packageId) => Services.Any(s => s.PackageId == packageId);
 }
 
-/// <summary>What Discover is narrowed to (#112). Each null means "any"; <paramref name="PinnedOnly"/> keeps only pinned films (#122).</summary>
-public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null, bool PinnedOnly = false);
+/// <summary>
+/// What Discover is narrowed to (#112). Each null means "any"; <paramref name="PinnedOnly"/> keeps only pinned films (#122);
+/// <paramref name="Shorts"/> (SP) and <paramref name="Features"/> (LP) keep films under, and from, an hour (#123).
+/// </summary>
+public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null, bool PinnedOnly = false,
+    bool Shorts = true, bool Features = true)
+{
+    /// <summary>SP is under this; LP is this or longer.</summary>
+    public const int FeatureMinutes = 60;
+
+    /// <summary>
+    /// Whether a film of this running time passes SP/LP. One with no running time counts as LP: nearly every catalogue
+    /// film is a feature.
+    /// </summary>
+    public bool KeepsLength(int? runtime) => runtime is { } m && m < FeatureMinutes ? Shorts : Features;
+}
 
 /// <summary>Discover's cards: the films still to see, best first, without those skipped or put off.</summary>
 public static class DiscoverList
@@ -112,6 +126,7 @@ public static class DiscoverList
             .Where(c => filters.MaxMinutes is not { } most || c.Film.Runtime is not { } minutes || minutes <= most)
             .Where(c => filters.MinScore is not { } least || c.Score >= least)
             .Where(c => !filters.PinnedOnly || c.Pinned)
+            .Where(c => filters.KeepsLength(c.Film.Runtime))
             .ToList();
 
     /// <summary>"Netflix · leaves 10 Dec": a service as a card says it.</summary>

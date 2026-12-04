@@ -99,6 +99,26 @@ public sealed class DiscoverListSpecs : IDisposable
 
     [Fact] public void A_genre_not_known_shows_its_code() => Assert.Equal("xyz", Genre.Name("xyz"));
 
+    // ── SP and LP (#123) ───────────────────────────────────────────────────────
+
+    private static string Lengths(DiscoverFilters filters) =>
+        string.Join(" ", DiscoverList.Filter(
+                Build([Film("m45", runtime: 45), Film("m59", runtime: 59), Film("m60", runtime: 60), Film("m120", runtime: 120),
+                       Film("m121", runtime: 121), Film("none", runtime: null)]), filters)
+            .Select(c => c.Film.Id).Order());
+
+    [Fact] public void Sp_alone_keeps_films_under_an_hour() =>
+        Assert.Equal("m45 m59", Lengths(new DiscoverFilters(Features: false)));
+
+    [Fact] public void Lp_alone_keeps_films_of_an_hour_or_more_and_those_with_no_running_time() =>
+        Assert.Equal("m120 m121 m60 none", Lengths(new DiscoverFilters(Shorts: false)));
+
+    [Fact] public void Both_keep_every_length() =>
+        Assert.Equal("m120 m121 m45 m59 m60 none", Lengths(new DiscoverFilters()));
+
+    [Fact] public void Lp_with_up_to_120_minutes_keeps_60_to_120() =>
+        Assert.Equal("m120 m60 none", Lengths(new DiscoverFilters(MaxMinutes: 120, Shorts: false)));
+
     // ── Pinned (#122) ──────────────────────────────────────────────────────────
 
     private static List<DiscoverCard> BuildPinned(IEnumerable<CatalogueFilm> films, params string[] pinned) =>

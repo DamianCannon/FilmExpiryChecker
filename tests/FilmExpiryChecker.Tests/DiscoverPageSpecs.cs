@@ -383,6 +383,66 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         Assert.Equal(("Heat Ronin", 0), (string.Join(" ", Titles(page).Order()), page.FindAll(".not-now-list").Count));
     }
+    // ── SP and LP (#123) ───────────────────────────────────────────────────────
+
+    private static string Pressed(IRenderedComponent<DiscoverPage> page) =>
+        $"SP:{page.Find("#discover-sp").GetAttribute("aria-pressed")} LP:{page.Find("#discover-lp").GetAttribute("aria-pressed")}";
+
+    [Fact]
+    public void Both_start_lit_and_turning_off_lp_leaves_the_short_films()
+    {
+        SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        var before = (Pressed(page), string.Join(" ", Titles(page).Order()));
+        page.Find("#discover-lp").Click();
+
+        Assert.Equal((("SP:true LP:true", "Feature Short"), "SP:true LP:false", "Short"),
+            (before, Pressed(page), string.Join(" ", Titles(page))));
+    }
+
+    [Theory]
+    [InlineData("sp", "lp", "SP:false LP:true", "Feature")]
+    [InlineData("lp", "sp", "SP:true LP:false", "Short")]
+    public void Clicking_the_only_lit_button_leaves_it_lit(string off, string onlyLit, string pressed, string shown)
+    {
+        SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        page.Find($"#discover-{off}").Click();
+        page.Find($"#discover-{onlyLit}").Click();
+
+        Assert.Equal((pressed, shown), (Pressed(page), string.Join(" ", Titles(page))));
+    }
+
+    [Theory]
+    [InlineData("sp", "SP:false LP:true", "Feature")]
+    [InlineData("lp", "SP:true LP:false", "Short")]
+    public void The_sp_and_lp_choice_is_remembered(string off, string pressed, string shown)
+    {
+        SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
+
+        using (var first = Context())
+            first.Render<DiscoverPage>().Find($"#discover-{off}").Click();
+
+        using var again = Context();
+        var page = again.Render<DiscoverPage>();
+        Assert.Equal((pressed, shown), (Pressed(page), string.Join(" ", Titles(page))));
+    }
+    [Fact]
+    public void A_settings_file_with_both_off_shows_both_lit()
+    {
+        SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
+        _current.Remember(d => { d.DiscoverHideShorts = true; d.DiscoverHideFeatures = true; });
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("SP:true LP:true", 2), (Pressed(page), Titles(page).Count));
+    }
+
     // ── Pinned (#122) ──────────────────────────────────────────────────────────
 
     [Fact]

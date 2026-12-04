@@ -20,6 +20,17 @@
     cursor: pointer;
 }
 .toggle:hover { background: var(--panel); }
+/* SP and LP (#123): two square buttons side by side, sharing a border. */
+.length-toggles { display: inline-flex; }
+.toggle--square {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    font-weight: 700;
+    text-align: center;
+}
+.length-toggles .toggle--square:first-child { border-radius: 4px 0 0 4px; }
+.length-toggles .toggle--square:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
 .toggle--on, .toggle--on:hover { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
 
 .discover-cards {
