@@ -145,6 +145,85 @@ public sealed class DiscoverPageSpecs : IDisposable
             (trailer.GetAttribute("href"), trailer.GetAttribute("target"), Card(page, "tm2").QuerySelector("a.trailer") is null));
     }
 
+    // ── Links (#124) ───────────────────────────────────────────────────────────
+
+    private static string LetterboxdHref(IRenderedComponent<DiscoverPage> page, string id) =>
+        Card(page, id).QuerySelector("a.rating-letterboxd")!.GetAttribute("href")!;
+
+    [Fact]
+    public void The_letterboxd_rating_links_to_the_films_page_when_the_slug_is_known()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+        new LetterboxdFactsStore(_data).Save(new() { ["tm1"] = new LetterboxdFacts(Now, "heat-1995", 4.1) });
+
+        using var context = Context();
+
+        Assert.Equal("https://letterboxd.com/film/heat-1995/", LetterboxdHref(context.Render<DiscoverPage>(), "tm1"));
+    }
+
+    [Fact]
+    public void With_no_slug_the_letterboxd_rating_links_by_tmdb_id_else_by_imdb_id_even_before_it_has_been_read()
+    {
+        var byTmdb = Film("tm1", "Heat");
+        byTmdb.TmdbId = "949";
+        byTmdb.ImdbId = "tt0113277";
+        var byImdb = Film("tm2", "Ronin");
+        byImdb.ImdbId = "tt0122690";
+        SaveCatalogue(byTmdb, byImdb);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("https://letterboxd.com/tmdb/949/", "https://letterboxd.com/imdb/tt0122690/", "Letterboxd –"),
+            (LetterboxdHref(page, "tm1"), LetterboxdHref(page, "tm2"), Card(page, "tm2").QuerySelector("a.rating-letterboxd")!.TextContent));
+    }
+
+    [Fact]
+    public void With_no_ids_the_letterboxd_rating_searches_for_the_title_encoded()
+    {
+        SaveCatalogue(Film("tm1", "Amélie & Co?"));
+
+        using var context = Context();
+
+        Assert.Equal("https://letterboxd.com/search/films/Am%C3%A9lie%20%26%20Co%3F/", LetterboxdHref(context.Render<DiscoverPage>(), "tm1"));
+    }
+
+    [Fact]
+    public async Task The_title_opens_the_film_on_its_first_service_and_each_service_name_links_to_its_own_page_in_a_new_tab()
+    {
+        await SaveRecordedCatalogue();
+
+        using var context = Context();
+        var fightClub = Card(context.Render<DiscoverPage>(), "tm42409");
+        var title = fightClub.QuerySelector("h2 a")!;
+        var services = fightClub.QuerySelectorAll("a.service");
+        var letterboxd = fightClub.QuerySelector("a.rating-letterboxd")!;
+
+        Assert.Equal(
+            ("https://www.netflix.com/title/26004747",
+             "Netflix=https://www.netflix.com/title/26004747 | Amazon Prime Video · leaves 24 Dec=https://watch.amazon.co.uk/detail?gti=amzn1.dv.gti.84aa074e-d217-477f-9242-3e62c961c14b",
+             "_blank noopener", "_blank noopener", "_blank noopener"),
+            (title.GetAttribute("href"),
+             string.Join(" | ", services.Select(s => $"{s.TextContent}={s.GetAttribute("href")}")),
+             $"{title.GetAttribute("target")} {title.GetAttribute("rel")}",
+             string.Join(",", services.Select(s => $"{s.GetAttribute("target")} {s.GetAttribute("rel")}").Distinct()),
+             $"{letterboxd.GetAttribute("target")} {letterboxd.GetAttribute("rel")}"));
+    }
+
+    [Fact]
+    public void A_film_with_no_service_page_has_its_title_link_to_justwatch_and_its_services_unlinked()
+    {
+        var film = Film("tm1", "Heat");
+        film.Path = "/uk/movie/heat";
+        SaveCatalogue(film);
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm1");
+
+        Assert.Equal(("https://www.justwatch.com/uk/movie/heat", 0, 1),
+            (card.QuerySelector("h2 a")!.GetAttribute("href"), card.QuerySelectorAll("a.service").Length, card.QuerySelectorAll("span.service").Length));
+    }
+
     // ── One card per film, and the watchlist ───────────────────────────────────
 
     [Fact]

@@ -84,6 +84,9 @@
 .on-watchlist { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 
 .services { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+/* A service name that opens the film there (#124). */
+a.service { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+a.service:hover { text-decoration: underline; }
 .service--leaving { color: var(--amber-dark); background: var(--amber-light); border-radius: 4px; padding: 0 0.3rem; font-weight: 600; }
 .genres { color: var(--muted); }
 .synopsis {

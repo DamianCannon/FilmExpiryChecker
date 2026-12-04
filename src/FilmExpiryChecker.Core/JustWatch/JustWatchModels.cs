@@ -128,6 +128,8 @@ public class Offer
     public string MonetizationType { get; set; } = string.Empty;
     public OfferPackage? Package { get; set; }
     public string? AvailableTo { get; set; }
+    /// <summary>The film's page on the service (asked for only by the catalogue, #124).</summary>
+    public string? StandardWebUrl { get; set; }
 
     public int PackageId => Package?.PackageId ?? 0;
     /// <summary>

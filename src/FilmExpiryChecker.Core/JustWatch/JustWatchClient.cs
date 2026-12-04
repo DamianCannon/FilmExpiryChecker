@@ -163,6 +163,7 @@ public class JustWatchClient
                         offers(country: $country, platform: WEB) {
                             monetizationType
                             availableTo
+                            standardWebURL
                             package { packageId }
                         }
                     }
@@ -240,6 +241,12 @@ public class JustWatchClient
             .Where(o => mine.Contains(o.PackageId) && OfferKinds.Of(o.MonetizationType).IsStreamable() && o.ExpiryDate is not null)
             .GroupBy(o => o.PackageId)
             .ToDictionary(g => g.Key, g => g.Min(o => o.ExpiryDate!.Value));
+        // The film's page on each of my services (#124), to open it there.
+        var links = (node.Offers ?? [])
+            .Where(o => mine.Contains(o.PackageId) && OfferKinds.Of(o.MonetizationType).IsStreamable()
+                && Uri.TryCreate(o.StandardWebUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
+            .GroupBy(o => o.PackageId)
+            .ToDictionary(g => g.Key, g => g.First().StandardWebUrl!);
         return new CatalogueFilm
         {
             Id = node.Id,
@@ -255,6 +262,7 @@ public class JustWatchClient
             Poster = c.PosterUrl,
             Path = c.FullPath,
             Leaving = leaving,
+            Links = links,
         };
     }
 

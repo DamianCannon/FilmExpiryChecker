@@ -10,8 +10,9 @@ namespace FilmExpiryChecker.Discover;
 /// </summary>
 public sealed class Catalogue
 {
-    /// <summary>What this version of the app fetches. 2: with each film's leaving dates (#112).</summary>
-    public const int CurrentFormat = 2;
+    /// <summary>What this version of the app fetches. 2: with each film's leaving dates (#112); 3: and its page on
+    /// each service (#124).</summary>
+    public const int CurrentFormat = 3;
 
     /// <summary>The format it was fetched in. A file saved before there was a format reads as 0, so it's fetched again.</summary>
     public int Format { get; set; }
@@ -79,6 +80,9 @@ public sealed class CatalogueFilm
     /// itself, as <see cref="JustWatch.Offer.ExpiryDate"/> reads it.
     /// </summary>
     public Dictionary<int, DateTime> Leaving { get; set; } = new();
+
+    /// <summary>The film's page on each of the owner's services that JustWatch gives one for (#124), by package ID.</summary>
+    public Dictionary<int, string> Links { get; set; } = new();
 }
 
 /// <summary>Keeps the catalogue in the data folder.</summary>
