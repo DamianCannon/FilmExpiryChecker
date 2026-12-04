@@ -195,7 +195,7 @@ public sealed class PhoneSpecs : IDisposable
         var titleHref = Regex.Match(heat, @"<h2>\s*<a href=""(?<href>[^""]+)""").Groups["href"].Value;
         var serviceHref = Regex.Match(heat, @"<a class=""watch service[^""]*"" href=""(?<href>[^""]+)""").Groups["href"].Value;
 
-        Assert.Equal((false, "https://www.netflix.com/title/70060011", "https://www.netflix.com/title/70060011", 3, true, true, true, true),
+        Assert.Equal((false, "https://www.netflix.com/title/70060011", "https://www.netflix.com/title/70060011", 3, true, true, true, true, true),
             (page.Body.Contains("blazor.web.js", StringComparison.Ordinal),
              titleHref, serviceHref,
              Regex.Matches(heat, $@"<input type=""hidden"" name=""{Regex.Escape(field)}"" value=""[^""]+""").Count,   // each button's form has its token
