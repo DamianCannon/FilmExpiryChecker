@@ -383,6 +383,77 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         Assert.Equal(("Heat Ronin", 0), (string.Join(" ", Titles(page).Order()), page.FindAll(".not-now-list").Count));
     }
+    // ── Pinned (#122) ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Pin_puts_a_film_at_the_top_marked_pinned_through_a_restart_and_unpin_puts_it_back()
+    {
+        SaveCatalogue(Film("tm1", "Best", imdb: 9.0), Film("tm2", "Fair", imdb: 6.0));
+
+        using (var first = Context())
+        {
+            var page = first.Render<DiscoverPage>();
+            Card(page, "tm2").QuerySelector("button.pin")!.Click();
+            Assert.Equal("Fair Best", string.Join(" ", Titles(page)));
+        }
+
+        using var afterRestart = Context();
+        var again = afterRestart.Render<DiscoverPage>();
+        var pinned = Card(again, "tm2");
+        var marked = (string.Join(" ", Titles(again)), pinned.QuerySelector(".pinned")?.TextContent, pinned.QuerySelector("button.pin")!.TextContent,
+            Card(again, "tm1").QuerySelector(".pinned") is null);
+
+        pinned.QuerySelector("button.pin")!.Click();
+
+        Assert.Equal((("Fair Best", "📌 Pinned", "Unpin", true), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+    }
+
+    [Fact]
+    public void The_pinned_toggle_shows_only_pinned_films_says_it_is_on_and_is_remembered()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+        new PinnedFilmStore(_data).Pin(Film("tm2", "Ronin"), Now);
+
+        using (var first = Context())
+        {
+            var page = first.Render<DiscoverPage>();
+            var before = page.Find("#discover-pinned").GetAttribute("aria-pressed");
+            page.Find("#discover-pinned").Click();
+            Assert.Equal(("false", "true", "Ronin"),
+                (before, page.Find("#discover-pinned").GetAttribute("aria-pressed"), string.Join(" ", Titles(page))));
+        }
+
+        using var again = Context();
+        var reopened = again.Render<DiscoverPage>();
+        Assert.Equal(("true", "Ronin"), (reopened.Find("#discover-pinned").GetAttribute("aria-pressed"), string.Join(" ", Titles(reopened))));
+    }
+
+    [Fact]
+    public void With_nothing_pinned_the_pinned_toggle_says_so()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        page.Find("#discover-pinned").Click();
+
+        Assert.Equal((0, true), (Titles(page).Count, page.Find(".discover-none").TextContent.Contains("Nothing pinned yet")));
+    }
+
+    [Theory]
+    [InlineData("never")]
+    [InlineData("not-now")]
+    public void Hiding_a_pinned_film_unpins_it(string button)
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Heat"), Now);
+
+        using var context = Context();
+        Card(context.Render<DiscoverPage>(), "tm1").QuerySelector($"button.{button}")!.Click();
+
+        Assert.Empty(new PinnedFilmStore(_data).Ids());
+    }
+
     // ── Many films ─────────────────────────────────────────────────────────────
 
     [Fact]

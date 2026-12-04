@@ -32,7 +32,8 @@ public sealed record DiscoverCard(
     string? TrailerId,
     IReadOnlyList<DiscoverService> Services,
     bool OnWatchlist,
-    IReadOnlyList<string> Genres)
+    IReadOnlyList<string> Genres,
+    bool Pinned = false)
 {
     public bool LeavingSoon => Services.Any(s => s.LeavingSoon);
 
@@ -48,13 +49,14 @@ public sealed record DiscoverCard(
     public bool IsOn(int packageId) => Services.Any(s => s.PackageId == packageId);
 }
 
-/// <summary>What Discover is narrowed to (#112). Each null means "any".</summary>
-public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null);
+/// <summary>What Discover is narrowed to (#112). Each null means "any"; <paramref name="PinnedOnly"/> keeps only pinned films (#122).</summary>
+public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null, bool PinnedOnly = false);
 
 /// <summary>Discover's cards: the films still to see, best first, without those skipped or put off.</summary>
 public static class DiscoverList
 {
     /// <param name="skipped">Films hidden with Never: never shown.</param>
+    /// <param name="pinned">Films pinned (#122): they come first.</param>
     /// <param name="notNow">
     /// Films hidden with Not Now (#121), and when each comes back: hidden until then, unless it's leaving one of the
     /// services within the "leaving soon" days, so it isn't missed.
@@ -66,7 +68,8 @@ public static class DiscoverList
         IReadOnlySet<string> onWatchlist,
         IReadOnlyDictionary<int, string> serviceNames,
         DateTimeOffset now, TimeZoneInfo zone, int leavingSoonDays,
-        IReadOnlyDictionary<string, DateTimeOffset>? notNow = null) =>
+        IReadOnlyDictionary<string, DateTimeOffset>? notNow = null,
+        IReadOnlySet<string>? pinned = null) =>
         stillToSee
             .Where(f => !skipped.Contains(f.Id))
             .DistinctBy(f => f.Id)
@@ -81,10 +84,13 @@ public static class DiscoverList
                     facts?.TrailerId,
                     f.Services.Distinct().Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
                     onWatchlist.Contains(f.Id),
-                    f.Genres.Select(Genre.Name).ToList());
+                    f.Genres.Select(Genre.Name).ToList(),
+                    pinned?.Contains(f.Id) == true);
             })
             .Where(c => notNow is null || !notNow.TryGetValue(c.Film.Id, out var until) || now >= until || c.LeavingSoon)
-            .OrderByDescending(c => c.Score ?? -1)
+            // Pinned films first (#122), in score order among themselves.
+            .OrderByDescending(c => c.Pinned)
+            .ThenByDescending(c => c.Score ?? -1)
             .ThenByDescending(c => c.Film.ImdbVotes ?? 0)
             .ThenBy(c => c.Film.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -105,6 +111,7 @@ public static class DiscoverList
         cards.Where(c => filters.Service is not { } service || c.IsOn(service))
             .Where(c => filters.MaxMinutes is not { } most || c.Film.Runtime is not { } minutes || minutes <= most)
             .Where(c => filters.MinScore is not { } least || c.Score >= least)
+            .Where(c => !filters.PinnedOnly || c.Pinned)
             .ToList();
 
     /// <summary>"Netflix · leaves 10 Dec": a service as a card says it.</summary>

@@ -53,17 +53,21 @@ else
                 }
             </select>
         </label>
+        <button type="button" id="discover-pinned" class="toggle @(_pinnedOnly ? "toggle--on" : "")" aria-pressed="@(_pinnedOnly ? "true" : "false")"
+                @onclick="TogglePinned" title="Show only the films you've pinned">📌 Pinned</button>
         <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")</span>
     </div>
 
     @if (_shown.Count == 0)
     {
-        <p class="discover-none">No films match these filters.</p>
+        <p class="discover-none">@(_pinnedOnly && !_view.Cards.Any(c => c.Pinned)
+            ? "Nothing pinned yet. Pin a film to keep it at the top."
+            : "No films match these filters.")</p>
     }
     <div class="discover-cards">
         @foreach (var card in _shown.Take(_showing))
         {
-            <article class="film-card @(card.LeavingSoon ? "film-card--leaving" : "")" @key="card.Film.Id" data-film="@card.Film.Id">
+            <article class="film-card @(card.LeavingSoon ? "film-card--leaving" : "") @(card.Pinned ? "film-card--pinned" : "")" @key="card.Film.Id" data-film="@card.Film.Id">
                 @if (card.PosterUrl is { } poster)
                 {
                     <img class="poster" src="@poster" alt="" loading="lazy" width="111" height="164" />
@@ -96,6 +100,10 @@ else
                         {
                             <span class="badge on-watchlist">On your watchlist</span>
                         }
+                        @if (card.Pinned)
+                        {
+                            <span class="badge pinned">📌 Pinned</span>
+                        }
                     </p>
                     <p class="services">
                         @foreach (var service in card.Services)
@@ -117,7 +125,15 @@ else
                         <p class="synopsis">@synopsis</p>
                     }
                     <p class="card-actions">
-                        <button type="button" class="never" @onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
+                        @if (card.Pinned)
+                        {
+                            <button type="button" class="pin" @onclick="() => Unpin(card.Film.Id)" title="Take this film off the top">Unpin</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="pin" @onclick="() => Pin(card.Film)" title="Keep this film at the top">Pin</button>
+                        }
+                        <button type="button" class="never"@onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
                         <button type="button" class="not-now" @onclick="() => NotNow(card.Film)" title="Hide this film for a week (sooner if it starts leaving soon)">Not Now</button>
                     </p>
                 </div>
@@ -172,6 +188,7 @@ else
     private List<DiscoverCard> _shown = [];
     private int _showing = PageSize;
     private string _service = "", _minutes = "", _score = "";
+    private bool _pinnedOnly;
 
     protected override void OnInitialized()
     {
@@ -179,6 +196,7 @@ else
         _service = display.DiscoverService?.ToString(CultureInfo.InvariantCulture) ?? "";
         _minutes = display.DiscoverMaxMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
         _score = display.DiscoverMinScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
+        _pinnedOnly = display.DiscoverPinnedOnly;
         Reload();
         Latest.Changed += OnChanged;
         Current.Changed += OnChanged;
@@ -196,7 +214,8 @@ else
         return new DiscoverFilters(
             service,
             int.TryParse(_minutes, CultureInfo.InvariantCulture, out var m) ? m : null,
-            double.TryParse(_score, CultureInfo.InvariantCulture, out var sc) ? sc : null);
+            double.TryParse(_score, CultureInfo.InvariantCulture, out var sc) ? sc : null,
+            _pinnedOnly);
     }
 
     private void Reload()
@@ -215,6 +234,7 @@ else
             d.DiscoverService = filters.Service;
             d.DiscoverMaxMinutes = filters.MaxMinutes;
             d.DiscoverMinScore = filters.MinScore;
+            d.DiscoverPinnedOnly = filters.PinnedOnly;
         });
     }
 
@@ -224,14 +244,34 @@ else
     private void Never(CatalogueFilm film)
     {
         new SkippedFilmStore(Data).Skip(film, Time.GetUtcNow());
+        new PinnedFilmStore(Data).Unpin(film.Id);
         Reload();
     }
 
-    /// <summary>Hides the film for a week (#121).</summary>
+    /// <summary>Hides the film for a week (#121). Hiding a pinned film unpins it too (#122).</summary>
     private void NotNow(CatalogueFilm film)
     {
         new NotNowFilmStore(Data).PutOff(film, Time.GetUtcNow());
+        new PinnedFilmStore(Data).Unpin(film.Id);
         Reload();
+    }
+
+    private void Pin(CatalogueFilm film)
+    {
+        new PinnedFilmStore(Data).Pin(film, Time.GetUtcNow());
+        Reload();
+    }
+
+    private void Unpin(string id)
+    {
+        new PinnedFilmStore(Data).Unpin(id);
+        Reload();
+    }
+
+    private void TogglePinned()
+    {
+        _pinnedOnly = !_pinnedOnly;
+        FiltersChanged();
     }
 
     private void BringBack(string id)
