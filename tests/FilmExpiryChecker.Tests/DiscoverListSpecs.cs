@@ -99,6 +99,51 @@ public sealed class DiscoverListSpecs : IDisposable
 
     [Fact] public void A_genre_not_known_shows_its_code() => Assert.Equal("xyz", Genre.Name("xyz"));
 
+    // ── Pinned (#122) ──────────────────────────────────────────────────────────
+
+    private static List<DiscoverCard> BuildPinned(IEnumerable<CatalogueFilm> films, params string[] pinned) =>
+        DiscoverList.Build(films, new Dictionary<string, LetterboxdFacts>(), new HashSet<string>(), new HashSet<string>(), Names,
+            Now, TimeZoneInfo.Utc, 14, pinned: pinned.ToHashSet());
+
+    [Fact]
+    public void A_pinned_film_comes_before_a_better_one_and_pinned_films_keep_score_order()
+    {
+        var cards = BuildPinned([Film("best", 9.0), Film("pinnedLow", 5.0), Film("pinnedHigh", 6.0), Film("middle", 7.0)],
+            "pinnedLow", "pinnedHigh");
+
+        Assert.Equal("pinnedHigh pinnedLow best middle", string.Join(" ", cards.Select(c => c.Film.Id)));
+    }
+
+    [Fact]
+    public void A_pinned_film_the_service_filter_rules_out_is_not_shown()
+    {
+        var cards = BuildPinned([Film("pinnedPrime", services: [9]), Film("netflix", services: [8])], "pinnedPrime");
+
+        Assert.Equal("netflix", string.Join(" ", DiscoverList.Filter(cards, new DiscoverFilters(Service: 8)).Select(c => c.Film.Id)));
+    }
+
+    [Fact]
+    public void The_pinned_filter_keeps_only_pinned_films()
+    {
+        var cards = BuildPinned([Film("a"), Film("b"), Film("c")], "b");
+
+        Assert.Equal("b", string.Join(" ", DiscoverList.Filter(cards, new DiscoverFilters(PinnedOnly: true)).Select(c => c.Film.Id)));
+    }
+
+    [Fact]
+    public void A_pin_survives_a_restart_and_unpin_removes_it()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        new PinnedFilmStore(data).Pin(Film("tm1"), Now);
+        new PinnedFilmStore(data).Pin(Film("tm2"), Now);
+        var before = string.Join(" ", new PinnedFilmStore(data).Ids().Order());
+
+        new PinnedFilmStore(data).Unpin("tm1");
+
+        Assert.Equal(("tm1 tm2", "tm2"), (before, string.Join(" ", new PinnedFilmStore(data).Ids())));
+    }
+
     // ── Not Now (#121) ─────────────────────────────────────────────────────────
 
     private static string ShownAt(DateTimeOffset at, params CatalogueFilm[] films)

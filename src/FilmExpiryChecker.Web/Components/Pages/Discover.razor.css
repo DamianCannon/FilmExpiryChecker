@@ -8,6 +8,20 @@
 .discover-filters label { display: flex; gap: 0.4rem; align-items: center; font-size: 14px; }
 .discover-count { color: var(--muted); font-size: 14px; }
 
+/* A filter that's on or off (#122). */
+.toggle {
+    font: inherit;
+    font-size: 14px;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+}
+.toggle:hover { background: var(--panel); }
+.toggle--on, .toggle--on:hover { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
+
 .discover-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
@@ -25,6 +39,8 @@
 }
 /* Leaving one of your services within the "leaving soon" days, as on Results. */
 .film-card--leaving { border-left-color: var(--amber); }
+/* Pinned to the top (#122): a teal outline, beside whichever left edge it has. */
+.film-card--pinned { box-shadow: 0 0 0 2px var(--teal-light); }
 
 .poster {
     flex: none;
@@ -53,6 +69,7 @@
 .film-card p { margin: 0.2rem 0; font-size: 13px; }
 .facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; color: var(--muted); }
 .ratings { display: inline-flex; gap: 0.6rem; }
+.pinned { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 .on-watchlist { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 
 .services { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
@@ -67,7 +84,7 @@
 
 .card-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.4rem !important; }
 .trailer { font-weight: 600; color: var(--accent); }
-.never, .not-now, .bring-back, .show-more button {
+.pin, .never, .not-now, .bring-back, .show-more button {
     font: inherit;
     font-size: 13px;
     padding: 0.15rem 0.6rem;
@@ -76,7 +93,7 @@
     background: var(--panel);
     cursor: pointer;
 }
-.never:hover, .not-now:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
+.pin:hover, .never:hover, .not-now:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
 
 .show-more { text-align: center; margin: 1rem 0; }
 .skipped, .not-now-list { margin-top: 1.5rem; }

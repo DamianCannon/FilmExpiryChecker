@@ -40,7 +40,8 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
             onWatchlist,
             names,
             now, time.LocalTimeZone, current.JustWatch.ExpiringSoonDays,
-            notNow.ToDictionary(f => f.Id, f => f.Until));
+            notNow.ToDictionary(f => f.Id, f => f.Until),
+            new PinnedFilmStore(data, log).Ids());
         var services = cards.SelectMany(c => c.Services).DistinctBy(s => s.PackageId)
             .Select(s => (s.PackageId, s.Name)).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
         // A film put off that's back early (leaving soon) has its card again, so it's not listed as put off.

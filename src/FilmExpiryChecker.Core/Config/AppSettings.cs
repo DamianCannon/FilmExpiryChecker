@@ -87,6 +87,9 @@ public class DisplaySettings
 
     public double? DiscoverMinScore { get; set; }
 
+    /// <summary>Discover shows only the pinned films (#122).</summary>
+    public bool DiscoverPinnedOnly { get; set; }
+
     /// <summary>The named value, or <paramref name="usual"/> if it isn't one.</summary>
     public static T Parse<T>(string name, T usual) where T : struct, Enum =>
         Enum.TryParse<T>(name, ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : usual;
