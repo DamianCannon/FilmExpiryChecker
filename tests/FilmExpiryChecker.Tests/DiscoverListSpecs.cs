@@ -179,6 +179,17 @@ public sealed class DiscoverListSpecs : IDisposable
     }
 
     [Fact]
+    public void Putting_off_a_second_film_keeps_the_first_hidden()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        new NotNowFilmStore(data).PutOff(Film("tm1"), Now);
+        new NotNowFilmStore(data).PutOff(Film("tm2"), Now.AddMinutes(3));
+
+        Assert.Equal("tm1 tm2", string.Join(" ", new NotNowFilmStore(data).Active(Now.AddMinutes(4)).Select(f => f.Id)));
+    }
+
+    [Fact]
     public void Putting_off_a_film_again_starts_its_seven_days_again_and_drops_those_already_back()
     {
         var data = new DataFolder(_temp.Path);
