@@ -269,6 +269,36 @@ public sealed class DiscoverListSpecs : IDisposable
     }
 
     [Fact]
+    public async Task From_a_recorded_catalogue_page_each_of_your_services_keeps_the_films_web_address_and_others_are_dropped()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json(Fixture.Read("justwatch-catalogue-with-offers.json")));
+        var client = new JustWatchClient(new HttpClient(http), "GB", new JustWatchCache(_temp.File("cache.json"), 7),
+            time: new FixedClock(Now, instantWaits: true));
+
+        var catalogue = await client.GetCatalogueAsync(
+            [new Package { PackageId = 8, ShortName = "nfx", ClearName = "Netflix" }, new Package { PackageId = 9, ShortName = "amp", ClearName = "Amazon Prime Video" }],
+            5000);
+
+        // Recorded live (#124): Netflix's and Prime's pages; Apple TV (2), Sky Store (130) and the rest aren't mine.
+        Assert.Equal(
+            "Fight Club: 8=https://www.netflix.com/title/26004747,9=https://watch.amazon.co.uk/detail?gti=amzn1.dv.gti.84aa074e-d217-477f-9242-3e62c961c14b"
+            + " | Spirited Away: 8=https://www.netflix.com/title/60023642 | The Prestige: 8=https://www.netflix.com/title/70047095",
+            string.Join(" | ", catalogue.Films.OrderBy(f => f.Title).Select(f =>
+                $"{f.Title}: {string.Join(",", f.Links.OrderBy(l => l.Key).Select(l => $"{l.Key}={l.Value}"))}")));
+    }
+
+    [Fact]
+    public void A_catalogue_saved_before_web_addresses_were_fetched_is_fetched_again()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        File.WriteAllText(data.CatalogueFile,
+            """{"Format":2,"FetchedAt":"2026-12-03T08:00:00+00:00","Region":"GB","Services":["8"],"MinImdbVotes":5000,"Films":[{"Id":"tm1","Title":"x","Services":[8]}]}""");
+
+        Assert.False(new CatalogueStore(data).Load().IsCurrent("GB", ["8"], 5000, new FixedClock(Now)));
+    }
+
+    [Fact]
     public void A_catalogue_saved_before_leaving_dates_were_fetched_is_fetched_again()
     {
         var data = new DataFolder(_temp.Path);

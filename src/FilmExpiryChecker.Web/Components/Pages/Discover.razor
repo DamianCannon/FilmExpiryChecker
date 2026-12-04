@@ -85,7 +85,7 @@ else
                 }
                 <div class="film-card-body">
                     <h2>
-                        <a href="@TitleLink(card)" target="_blank" rel="noopener">@card.Film.Title</a>
+                        <a href="@card.WatchUrl" target="_blank" rel="noopener">@card.Film.Title</a>
                         @if (card.Film.Year is { } year)
                         {
                             @* The space inside: whitespace alone between the title and the year would be trimmed away. *@
@@ -101,7 +101,7 @@ else
                         <span class="ratings">
                             <Rating Source="IMDb" Score="card.Film.ImdbScore" Votes="card.Film.ImdbVotes" Named="true"
                                     Href="@(card.Film.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
-                            <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" />
+                            <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" Href="@card.LetterboxdUrl" />
                         </span>
                         @if (card.OnWatchlist)
                         {
@@ -115,7 +115,14 @@ else
                     <p class="services">
                         @foreach (var service in card.Services)
                         {
-                            <span class="service @(service.LeavingSoon ? "service--leaving" : "")">@DiscoverList.Say(service)</span>
+                            @if (service.Url is { } url)
+                            {
+                                <a class="service @(service.LeavingSoon ? "service--leaving" : "")" href="@url" target="_blank" rel="noopener">@DiscoverList.Say(service)</a>
+                            }
+                            else
+                            {
+                                <span class="service @(service.LeavingSoon ? "service--leaving" : "")">@DiscoverList.Say(service)</span>
+                            }
                         }
                         @* Up beside the services, where the eye already is (owner's review of #112). *@
                         @if (card.TrailerUrl is { } trailer)
@@ -317,11 +324,6 @@ else
     /// <summary>"Thu 10 Dec": the day a film put off comes back, in the PC's time zone.</summary>
     private string BackOn(NotNowFilm film) =>
         TimeZoneInfo.ConvertTime(film.Until, Time.LocalTimeZone).ToString("ddd d MMM", CultureInfo.InvariantCulture);
-
-    private static string TitleLink(DiscoverCard card) =>
-        card.LetterboxdSlug is { } slug ? $"https://letterboxd.com/film/{slug}/"
-        : card.Film.Path is { Length: > 0 } path ? $"https://www.justwatch.com{path}"
-        : $"https://letterboxd.com/search/{Uri.EscapeDataString(card.Film.Title)}/";
 
     /// <summary>"1h 52m", "45m".</summary>
     private static string Length(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";

@@ -21,7 +21,8 @@ public static class DiscoverScore
 
 /// <summary>A service a Discover film is on, and when it leaves it, if JustWatch says.</summary>
 /// <param name="LeavingSoon">It leaves within the "leaving soon" days, as on Results.</param>
-public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon);
+/// <param name="Url">The film's page on the service, if JustWatch gives one (#124).</param>
+public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon, string? Url = null);
 
 /// <summary>One film on Discover: one card, however many of the owner's services it's on.</summary>
 public sealed record DiscoverCard(
@@ -44,6 +45,24 @@ public sealed record DiscoverCard(
     public string? PosterUrl => Film.Poster is { Length: > 0 } p
         ? "https://images.justwatch.com" + p.Replace("{profile}", "s166", StringComparison.Ordinal).Replace("{format}", "jpg", StringComparison.Ordinal)
         : null;
+
+    /// <summary>
+    /// Where the title goes (#124): the film on the first of its services that has a page for it, else its JustWatch
+    /// page, else Letterboxd.
+    /// </summary>
+    public string WatchUrl =>
+        Services.Select(s => s.Url).FirstOrDefault(u => u is not null)
+        ?? (Film.Path is { Length: > 0 } path ? $"https://www.justwatch.com{path}" : LetterboxdUrl);
+
+    /// <summary>
+    /// The film on Letterboxd (#124): its page when the slug is known, else Letterboxd's TMDb or IMDb address (which
+    /// it redirects to the film's page), else a search for the title.
+    /// </summary>
+    public string LetterboxdUrl =>
+        LetterboxdSlug is { Length: > 0 } slug ? $"https://letterboxd.com/film/{Uri.EscapeDataString(slug)}/"
+        : Film.TmdbId is { Length: > 0 } tmdb ? $"https://letterboxd.com/tmdb/{Uri.EscapeDataString(tmdb)}/"
+        : Film.ImdbId is { Length: > 0 } imdb ? $"https://letterboxd.com/imdb/{Uri.EscapeDataString(imdb)}/"
+        : $"https://letterboxd.com/search/films/{Uri.EscapeDataString(Film.Title)}/";
 
     /// <summary>The service a filter picks it by, and whether it's that one.</summary>
     public bool IsOn(int packageId) => Services.Any(s => s.PackageId == packageId);
@@ -114,7 +133,8 @@ public static class DiscoverList
     {
         DateTime? leaves = film.Leaving.TryGetValue(id, out var day) ? day : null;
         var days = leaves is { } d ? Dates.DaysUntil(d, now, zone) : (int?)null;
-        return new DiscoverService(id, names.GetValueOrDefault(id) ?? $"Service {id}", leaves, days is >= 0 && days <= leavingSoonDays);
+        return new DiscoverService(id, names.GetValueOrDefault(id) ?? $"Service {id}", leaves, days is >= 0 && days <= leavingSoonDays,
+            film.Links.GetValueOrDefault(id));
     }
 
     /// <summary>
