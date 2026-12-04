@@ -45,6 +45,11 @@ public sealed class CurrentSettings(DataFolder data)
     /// <summary>Saves the settings and says what that means for the results.</summary>
     public SettingsEffect Save(AppSettings settings)
     {
+        lock (FileLocks.For(data.SettingsFile)) return SaveLocked(settings);
+    }
+
+    private SettingsEffect SaveLocked(AppSettings settings)
+    {
         var before = Load();
         var tidy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings, Copy), Copy)!;
         tidy.Letterboxd.Username = tidy.Letterboxd.Username.Trim();
@@ -61,9 +66,13 @@ public sealed class CurrentSettings(DataFolder data)
     /// </summary>
     public void Remember(Action<DisplaySettings> change)
     {
-        var settings = Load();
-        change(settings.Display);
-        Write(settings);
+        // Read and written under one lock, so a change from the phone and one from the desktop both count (#113).
+        lock (FileLocks.For(data.SettingsFile))
+        {
+            var settings = Load();
+            change(settings.Display);
+            Write(settings);
+        }
     }
 
     private void Write(AppSettings settings)

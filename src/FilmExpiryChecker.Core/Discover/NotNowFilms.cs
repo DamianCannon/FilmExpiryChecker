@@ -26,17 +26,15 @@ public sealed class NotNowFilmStore(DataFolder data, ILogger? log = null)
         All().Where(f => f.IsHidden(now)).OrderBy(f => f.Until).ToList();
 
     /// <summary>Hides the film for <see cref="NotNowFilm.For"/>, from now. Those already back are dropped from the file.</summary>
-    public void PutOff(CatalogueFilm film, DateTimeOffset now)
-    {
-        var all = All().Where(f => f.Id != film.Id && f.IsHidden(now)).ToList();
-        all.Add(new NotNowFilm(film.Id, film.Title, film.Year, now));
-        JsonFile.Save(data.NotNowFilmsFile, all);
-    }
+    public void PutOff(CatalogueFilm film, DateTimeOffset now) =>
+        JsonFile.Change(data.NotNowFilmsFile, () => new List<NotNowFilm>(), all =>
+        {
+            all.RemoveAll(f => f.Id == film.Id || !f.IsHidden(now));
+            all.Add(new NotNowFilm(film.Id, film.Title, film.Year, now));
+            return true;
+        }, log);
 
     /// <summary>Brings a film put off back at once.</summary>
-    public void BringBack(string id)
-    {
-        var all = All();
-        if (all.RemoveAll(f => f.Id == id) > 0) JsonFile.Save(data.NotNowFilmsFile, all);
-    }
+    public void BringBack(string id) =>
+        JsonFile.Change(data.NotNowFilmsFile, () => new List<NotNowFilm>(), all => all.RemoveAll(f => f.Id == id) > 0, log);
 }

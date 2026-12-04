@@ -75,6 +75,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         context.Services.AddSingleton(latest);
         context.Services.AddSingleton<TimeProvider>(clock);
         context.Services.AddSingleton(new DiscoverSource(_data, latest, _current, clock, NullLogger<DiscoverSource>.Instance));
+        context.Services.AddSingleton(new DiscoverActions(_data, clock, NullLogger<DiscoverActions>.Instance));
         context.Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", isInteractive: true));
         return context;
     }

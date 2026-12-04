@@ -1,0 +1,97 @@
+using FilmExpiryChecker.Config;
+using FilmExpiryChecker.Discover;
+using FilmExpiryChecker.Storage;
+
+namespace FilmExpiryChecker.Web.Discover;
+
+/// <summary>
+/// What a Discover card's buttons do, the same from the desktop page and the phone pages (#113): each change is saved
+/// under its file's lock, and announced, so a page open elsewhere shows it at once.
+/// </summary>
+public sealed class DiscoverActions(DataFolder data, TimeProvider time, ILogger<DiscoverActions> log)
+{
+    /// <summary>Raised (on the changing thread) after a film is pinned, hidden or brought back.</summary>
+    public event Action? Changed;
+
+    /// <summary>Hides the film for good (#121), and unpins it (#122).</summary>
+    public void Never(CatalogueFilm film)
+    {
+        new SkippedFilmStore(data, log).Skip(film, time.GetUtcNow());
+        new PinnedFilmStore(data, log).Unpin(film.Id);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Hides the film for a week (#121), and unpins it (#122).</summary>
+    public void NotNow(CatalogueFilm film)
+    {
+        new NotNowFilmStore(data, log).PutOff(film, time.GetUtcNow());
+        new PinnedFilmStore(data, log).Unpin(film.Id);
+        Changed?.Invoke();
+    }
+
+    public void Pin(CatalogueFilm film)
+    {
+        new PinnedFilmStore(data, log).Pin(film, time.GetUtcNow());
+        Changed?.Invoke();
+    }
+
+    public void Unpin(string id)
+    {
+        new PinnedFilmStore(data, log).Unpin(id);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Brings back a film hidden with Never.</summary>
+    public void BringBack(string id)
+    {
+        new SkippedFilmStore(data, log).BringBack(id);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Brings back a film put off with Not Now.</summary>
+    public void BringBackNow(string id)
+    {
+        new NotNowFilmStore(data, log).BringBack(id);
+        Changed?.Invoke();
+    }
+}
+
+/// <summary>Discover's filters as remembered (#112, #122, #123), with the same rules wherever they're read.</summary>
+public static class DiscoverChoices
+{
+    public static readonly int[] MinuteChoices = [90, 100, 120, 150];
+    public static readonly double[] ScoreChoices = [6.0, 6.5, 7.0, 7.5, 8.0];
+
+    /// <summary>
+    /// The remembered filters. A service that's no longer one of <paramref name="services"/> is all of them, and SP and
+    /// LP both off (a settings file edited by hand) is both on.
+    /// </summary>
+    public static DiscoverFilters From(DisplaySettings display, IReadOnlyList<(int PackageId, string Name)> services)
+    {
+        var service = display.DiscoverService is { } id && services.Any(s => s.PackageId == id) ? id : (int?)null;
+        var shorts = !display.DiscoverHideShorts;
+        var features = !display.DiscoverHideFeatures;
+        if (!shorts && !features) shorts = features = true;
+        return new DiscoverFilters(service, display.DiscoverMaxMinutes, display.DiscoverMinScore, display.DiscoverPinnedOnly, shorts, features);
+    }
+
+    /// <summary>Remembers <paramref name="filters"/> as Discover's, on the desktop and the phone alike.</summary>
+    public static void Remember(DisplaySettings display, DiscoverFilters filters)
+    {
+        display.DiscoverService = filters.Service;
+        display.DiscoverMaxMinutes = filters.MaxMinutes;
+        display.DiscoverMinScore = filters.MinScore;
+        display.DiscoverPinnedOnly = filters.PinnedOnly;
+        display.DiscoverHideShorts = !filters.Shorts;
+        display.DiscoverHideFeatures = !filters.Features;
+    }
+
+    /// <summary>SP or LP turned over, unless it's the only one lit (#123), which stays lit.</summary>
+    public static DiscoverFilters Toggle(DiscoverFilters filters, string which) => which switch
+    {
+        "sp" when !(filters.Shorts && !filters.Features) => filters with { Shorts = !filters.Shorts },
+        "lp" when !(filters.Features && !filters.Shorts) => filters with { Features = !filters.Features },
+        "pinned" => filters with { PinnedOnly = !filters.PinnedOnly },
+        _ => filters,
+    };
+}

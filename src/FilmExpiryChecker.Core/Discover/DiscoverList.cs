@@ -149,6 +149,9 @@ public static class DiscoverList
             .Where(c => filters.KeepsLength(c.Film.Runtime))
             .ToList();
 
+    /// <summary>"1h 52m", "45m": a running time as a card says it.</summary>
+    public static string Length(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";
+
     /// <summary>"Netflix · leaves 10 Dec": a service as a card says it.</summary>
     public static string Say(DiscoverService service) =>
         service.Leaves is { } d ? $"{service.Name} · leaves {d.ToString("d MMM", CultureInfo.InvariantCulture)}" : service.Name;

@@ -9,6 +9,7 @@
 @using FilmExpiryChecker.Web.Settings
 @implements IDisposable
 @inject DiscoverSource Source
+@inject DiscoverActions Actions
 @inject CurrentSettings Current
 @inject LatestResults Latest
 @inject DataFolder Data
@@ -195,8 +196,8 @@ else
     /// <summary>How many cards show at once; "Show more" adds as many again.</summary>
     public const int PageSize = 60;
 
-    private static readonly int[] MinuteChoices = [90, 100, 120, 150];
-    private static readonly double[] ScoreChoices = [6.0, 6.5, 7.0, 7.5, 8.0];
+    private static readonly int[] MinuteChoices = DiscoverChoices.MinuteChoices;
+    private static readonly double[] ScoreChoices = DiscoverChoices.ScoreChoices;
 
     private DiscoverView _view = new([], [], [], false, []);
     private List<DiscoverCard> _shown = [];
@@ -217,6 +218,7 @@ else
         Reload();
         Latest.Changed += OnChanged;
         Current.Changed += OnChanged;
+        Actions.Changed += OnChanged;   // a change made on the phone (#113)
     }
 
     private DiscoverFilters Filters()
@@ -264,28 +266,26 @@ else
     /// <summary>Hides the film for good: Skip until #121, and still kept in the Skipped list.</summary>
     private void Never(CatalogueFilm film)
     {
-        new SkippedFilmStore(Data).Skip(film, Time.GetUtcNow());
-        new PinnedFilmStore(Data).Unpin(film.Id);
+        Actions.Never(film);
         Reload();
     }
 
     /// <summary>Hides the film for a week (#121). Hiding a pinned film unpins it too (#122).</summary>
     private void NotNow(CatalogueFilm film)
     {
-        new NotNowFilmStore(Data).PutOff(film, Time.GetUtcNow());
-        new PinnedFilmStore(Data).Unpin(film.Id);
+        Actions.NotNow(film);
         Reload();
     }
 
     private void Pin(CatalogueFilm film)
     {
-        new PinnedFilmStore(Data).Pin(film, Time.GetUtcNow());
+        Actions.Pin(film);
         Reload();
     }
 
     private void Unpin(string id)
     {
-        new PinnedFilmStore(Data).Unpin(id);
+        Actions.Unpin(id);
         Reload();
     }
 
@@ -311,13 +311,13 @@ else
 
     private void BringBack(string id)
     {
-        new SkippedFilmStore(Data).BringBack(id);
+        Actions.BringBack(id);
         Reload();
     }
 
     private void BringBackNow(string id)
     {
-        new NotNowFilmStore(Data).BringBack(id);
+        Actions.BringBackNow(id);
         Reload();
     }
 
@@ -325,8 +325,7 @@ else
     private string BackOn(NotNowFilm film) =>
         TimeZoneInfo.ConvertTime(film.Until, Time.LocalTimeZone).ToString("ddd d MMM", CultureInfo.InvariantCulture);
 
-    /// <summary>"1h 52m", "45m".</summary>
-    private static string Length(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";
+    private static string Length(int minutes) => DiscoverList.Length(minutes);
 
     private void OnChanged() => _ = InvokeAsync(() =>
     {
@@ -338,5 +337,6 @@ else
     {
         Latest.Changed -= OnChanged;
         Current.Changed -= OnChanged;
+        Actions.Changed -= OnChanged;
     }
 }

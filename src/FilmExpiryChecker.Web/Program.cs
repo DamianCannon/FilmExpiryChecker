@@ -3,6 +3,7 @@ using FilmExpiryChecker.Config;
 using FilmExpiryChecker.Storage;
 using FilmExpiryChecker.Web;
 using FilmExpiryChecker.Web.Components;
+using FilmExpiryChecker.Web.Phone;
 using FilmExpiryChecker.Web.Refresh;
 using FilmExpiryChecker.Web.Settings;
 
@@ -43,6 +44,25 @@ builder.Services.AddSingleton<ServiceCatalog>();
 builder.Services.AddSingleton<FilmExpiryChecker.Web.History.RunHistory>();
 // Discover (#112): unseen films on the owner's services, best first.
 builder.Services.AddSingleton<FilmExpiryChecker.Web.Discover.DiscoverSource>();
+builder.Services.AddSingleton<FilmExpiryChecker.Web.Discover.DiscoverActions>();
+// Discover on a phone on the home Wi-Fi (#113): read as the app starts.
+builder.Services.AddSingleton<PhoneAccess>();
+// With the phone on, the app also listens on the home network. Endpoints set here replace the configured ones
+// (--urls, Urls), so the list keeps them; with the phone off nothing is set and the configured ones are used as before.
+builder.WebHost.ConfigureKestrel((context, kestrel) =>
+{
+    var phone = kestrel.ApplicationServices.GetRequiredService<PhoneAccess>().Settings;
+    foreach (var at in PhoneAccess.Endpoints(context.Configuration["urls"], phone) ?? [])
+    {
+        if (at.Host == "*") kestrel.ListenAnyIP(at.Port);
+        else if (at.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) kestrel.ListenLocalhost(at.Port);
+        else kestrel.Listen(System.Net.IPAddress.Parse(at.Host), at.Port);
+    }
+});
+// Host names are checked per port below (the phone's are this PC's .local name and addresses), so the built-in check,
+// which knows only AllowedHosts, stands aside while the phone is on.
+builder.Services.AddOptions<Microsoft.AspNetCore.HostFiltering.HostFilteringOptions>()
+    .PostConfigure<PhoneAccess>((options, phone) => { if (phone.Enabled) options.AllowedHosts = ["*"]; });
 
 // In cinemas (#59): the nearby cinemas' suggestions, read when the page opens and after each daily refresh.
 builder.Services.AddSingleton(services => new CinemaSuggestions(services.GetRequiredService<HttpClient>(),
@@ -69,6 +89,22 @@ var app = builder.Build();
 
 // Created now, not when the page first asks: it follows each daily refresh from the start (#59).
 app.Services.GetRequiredService<FilmExpiryChecker.Web.Cinemas.CinemaService>();
+
+// The phone (#113), first of all: a request on the home-network port goes to the phone pages and no further.
+var phoneAccess = app.Services.GetRequiredService<PhoneAccess>();
+if (phoneAccess.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (!phoneAccess.HostAllowed(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        await next(context);
+    });
+}
+app.MapWhen(context => PhoneSite.Handles(context, phoneAccess), phone => phone.Run(PhoneSite.HandleAsync));
 
 if (!app.Environment.IsDevelopment())
 {

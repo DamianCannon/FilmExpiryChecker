@@ -1,0 +1,263 @@
+@using System.Globalization
+@using FilmExpiryChecker.Discover
+@using FilmExpiryChecker.Reporting
+@using FilmExpiryChecker.Web.Discover
+@using FilmExpiryChecker.Web.Phone
+
+@* The phone Discover (#113): rendered once on the server, with its own document, no Blazor script and no script at
+   all. Each button is a small form posted back (with its antiforgery token), then the page comes back at the card. *@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Discover" />
+    <meta name="theme-color" content="#1f7a72" />
+    <title>Film Expiry Checker — Discover</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-256.png" />
+    <style>
+        :root { --ink: #1d2327; --muted: #5f6b73; --line: #d9dee2; --panel: #f3f5f6; --paper: #fff;
+                --teal: #1f7a72; --teal-light: #e1f1ef; --teal-dark: #155a54; --amber: #d48a14; --amber-light: #fbefd9; --amber-dark: #8a5600; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--panel);
+               padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+        header { position: sticky; top: 0; z-index: 1; background: var(--paper); border-bottom: 1px solid var(--line); padding: 0.6rem 0.75rem; }
+        h1 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+        form { margin: 0; }
+        .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        .filters select { font: inherit; font-size: 15px; padding: 0.35rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); max-width: 100%; }
+        .toggles { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+        .toggle { font: inherit; font-weight: 700; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--paper); color: var(--ink); }
+        .toggle--on { background: var(--teal); border-color: var(--teal); color: #fff; }
+        .count { color: var(--muted); font-size: 14px; margin-left: auto; }
+        .apply { font: inherit; min-height: 2.5rem; padding: 0 0.9rem; border: 1px solid var(--teal); border-radius: 6px; background: var(--paper); color: var(--teal-dark); font-weight: 600; }
+        main { padding: 0.75rem; }
+        .none { color: var(--muted); }
+        .card { display: flex; gap: 0.75rem; background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 8px;
+                padding: 0.6rem; margin-bottom: 0.75rem; scroll-margin-top: 9rem; }
+        .card--leaving { border-left-color: var(--amber); }
+        .card--pinned { box-shadow: 0 0 0 2px var(--teal-light); }
+        .poster { flex: none; width: 92px; height: 136px; object-fit: cover; border-radius: 4px; background: var(--panel); }
+        .body { min-width: 0; flex: 1; }
+        h2 { font-size: 1.05rem; margin: 0 0 0.2rem; line-height: 1.3; }
+        h2 a { color: var(--ink); text-decoration: none; }
+        .year { color: var(--muted); font-weight: normal; }
+        .score { float: right; margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 4px; background: var(--teal-light); color: var(--teal-dark); font-weight: 700; }
+        p { margin: 0.25rem 0; font-size: 14px; }
+        .facts, .links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
+        .facts { color: var(--muted); }
+        .badge { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
+        .links a { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; padding: 0.3rem 0; }
+        .links a.watch::before { content: "🎞\FE0E"; display: inline-block; margin-right: 0.25rem; }
+        .links a.trailer::before { content: "▶\FE0E"; display: inline-block; margin-right: 0.25rem; }
+        .rating { color: var(--ink); }
+        .leaving { color: var(--amber-dark); background: var(--amber-light); border-radius: 4px; padding: 0 0.3rem; font-weight: 600; }
+        .genres { color: var(--muted); }
+        .synopsis { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+        .actions button, .lists button, .more a { font: inherit; font-size: 15px; min-height: 2.75rem; min-width: 4.5rem; padding: 0 0.9rem;
+                border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+        .actions .pin { border-color: var(--teal); color: var(--teal-dark); font-weight: 600; }
+        .more { text-align: center; margin: 1rem 0; }
+        .more a { display: inline-flex; align-items: center; text-decoration: none; }
+        .lists details { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.75rem; margin-top: 0.75rem; }
+        .lists summary { font-weight: 600; min-height: 2rem; }
+        .lists li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.4rem 0; }
+        .lists ul { list-style: none; padding: 0; margin: 0.25rem 0; }
+        .back-on { color: var(--muted); font-size: 14px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Discover</h1>
+        @if (View.HasCatalogue)
+        {
+            <form class="filters" method="post" action="/phone/filters">
+                <input type="hidden" name="@TokenField" value="@Token" />
+                <select name="service" aria-label="Service">
+                    <option value="">All services</option>
+                    @foreach (var (id, name) in View.Services)
+                    {
+                        <option value="@id.ToString(CultureInfo.InvariantCulture)" selected="@(Filters.Service == id)">@name</option>
+                    }
+                </select>
+                <select name="minutes" aria-label="Longest">
+                    <option value="">Any length</option>
+                    @foreach (var m in DiscoverChoices.MinuteChoices)
+                    {
+                        <option value="@m.ToString(CultureInfo.InvariantCulture)" selected="@(Filters.MaxMinutes == m)">Up to @DiscoverList.Length(m)</option>
+                    }
+                </select>
+                <select name="score" aria-label="Lowest score">
+                    <option value="">Any score</option>
+                    @foreach (var s in DiscoverChoices.ScoreChoices)
+                    {
+                        <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)" selected="@(Filters.MinScore == s)">@s.ToString("0.0", CultureInfo.InvariantCulture)+</option>
+                    }
+                </select>
+                <button class="apply" type="submit">Show</button>
+            </form>
+            <div class="toggles">
+                @Toggle("sp", "SP", Filters.Shorts, "Short films, under 60 minutes")
+                @Toggle("lp", "LP", Filters.Features, "Feature films, 60 minutes or longer")
+                @Toggle("pinned", "📌 Pinned", Filters.PinnedOnly, "Only the films you've pinned")
+                <span class="count" role="status">@Words.Count(Shown.Count, "film")</span>
+            </div>
+        }
+    </header>
+    <main>
+        @if (!View.HasCatalogue)
+        {
+            <p class="none">Nothing to discover yet. The next refresh on the PC lists the films on your services.</p>
+        }
+        else if (Shown.Count == 0)
+        {
+            <p class="none">@(Filters.PinnedOnly && !View.Cards.Any(c => c.Pinned) ? "Nothing pinned yet. Pin a film to keep it at the top." : "No films match these filters.")</p>
+        }
+        @foreach (var card in Shown.Take(Showing))
+        {
+            <article id="film-@card.Film.Id" class="card @(card.LeavingSoon ? "card--leaving" : "") @(card.Pinned ? "card--pinned" : "")" data-film="@card.Film.Id">
+                @if (card.PosterUrl is { } poster)
+                {
+                    <img class="poster" src="@poster" alt="" loading="lazy" width="92" height="136" />
+                }
+                else
+                {
+                    <div class="poster" aria-hidden="true"></div>
+                }
+                <div class="body">
+                    <h2>
+                        <a href="@card.WatchUrl" target="_blank" rel="noopener">@card.Film.Title</a>
+                        @if (card.Film.Year is { } year)
+                        {
+                            <span class="year"> (@year)</span>
+                        }
+                        <span class="score">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span>
+                    </h2>
+                    <p class="facts">
+                        @if (card.Film.Runtime is { } runtime)
+                        {
+                            <span class="runtime">@DiscoverList.Length(runtime)</span>
+                        }
+                        @if (card.Film.ImdbId is { } imdb)
+                        {
+                            <a class="rating rating-imdb" href="https://www.imdb.com/title/@imdb/" target="_blank" rel="noopener">IMDb @Score(card.Film.ImdbScore)</a>
+                        }
+                        else
+                        {
+                            <span class="rating rating-imdb">IMDb @Score(card.Film.ImdbScore)</span>
+                        }
+                        <a class="rating rating-letterboxd" href="@card.LetterboxdUrl" target="_blank" rel="noopener">Letterboxd @Score(card.LetterboxdRating)</a>
+                        @if (card.OnWatchlist)
+                        {
+                            <span class="badge on-watchlist">On your watchlist</span>
+                        }
+                        @if (card.Pinned)
+                        {
+                            <span class="badge pinned">📌 Pinned</span>
+                        }
+                    </p>
+                    <p class="links">
+                        @foreach (var service in card.Services)
+                        {
+                            @if (service.Url is { } url)
+                            {
+                                <a class="watch service @(service.LeavingSoon ? "leaving" : "")" href="@url" target="_blank" rel="noopener">@DiscoverList.Say(service)</a>
+                            }
+                            else
+                            {
+                                <span class="service @(service.LeavingSoon ? "leaving" : "")">@DiscoverList.Say(service)</span>
+                            }
+                        }
+                        @if (card.TrailerUrl is { } trailer)
+                        {
+                            <a class="trailer" href="@trailer" target="_blank" rel="noopener">Trailer</a>
+                        }
+                    </p>
+                    @if (card.Genres.Count > 0)
+                    {
+                        <p class="genres">@string.Join(" · ", card.Genres)</p>
+                    }
+                    @if (card.Film.Synopsis is { Length: > 0 } synopsis)
+                    {
+                        <p class="synopsis">@synopsis</p>
+                    }
+                    <div class="actions">
+                        @(card.Pinned ? Post("unpin", card.Film.Id, "Unpin", "pin") : Post("pin", card.Film.Id, "Pin", "pin"))
+                        @Post("never", card.Film.Id, "Never", "never")
+                        @Post("not-now", card.Film.Id, "Not Now", "not-now")
+                    </div>
+                </div>
+            </article>
+        }
+        @if (Shown.Count > Showing)
+        {
+            <p class="more"><a href="/phone?show=@((Showing + PhoneSite.PageSize).ToString(CultureInfo.InvariantCulture))#film-@Shown[Showing].Film.Id">Show @Math.Min(PhoneSite.PageSize, Shown.Count - Showing) more</a></p>
+        }
+        <div class="lists">
+            @if (View.NotNow.Count > 0)
+            {
+                <details class="not-now-list">
+                    <summary>Not now (@View.NotNow.Count)</summary>
+                    <ul>
+                        @foreach (var film in View.NotNow)
+                        {
+                            <li>@film.Title@(film.Year is { } y ? $" ({y})" : "")
+                                <span class="back-on">back @TimeZoneInfo.ConvertTime(film.Until, Zone).ToString("ddd d MMM", CultureInfo.InvariantCulture)</span>
+                                @Post("bring-back-now", film.Id, "Bring back", "bring-back")
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+            @if (View.Skipped.Count > 0)
+            {
+                <details class="skipped">
+                    <summary>Skipped (@View.Skipped.Count)</summary>
+                    <ul>
+                        @foreach (var film in View.Skipped)
+                        {
+                            <li>@film.Title@(film.Year is { } y ? $" ({y})" : "")
+                                @Post("bring-back", film.Id, "Bring back", "bring-back")
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        </div>
+    </main>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public DiscoverView View { get; set; } = default!;
+    [Parameter, EditorRequired] public DiscoverFilters Filters { get; set; } = default!;
+    [Parameter, EditorRequired] public List<DiscoverCard> Shown { get; set; } = default!;
+    [Parameter] public int Showing { get; set; } = PhoneSite.PageSize;
+    [Parameter, EditorRequired] public string TokenField { get; set; } = "";
+    [Parameter, EditorRequired] public string? Token { get; set; }
+    [Parameter] public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private static string Score(double? score) => score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–";
+
+    /// <summary>A button that posts one action for one film, keeping how far down the list the page was.</summary>
+    private RenderFragment Post(string action, string film, string label, string css) =>
+        @<form method="post" action="/phone/@action">
+            <input type="hidden" name="@TokenField" value="@Token" />
+            <input type="hidden" name="film" value="@film" />
+            <input type="hidden" name="show" value="@Showing.ToString(CultureInfo.InvariantCulture)" />
+            <button type="submit" class="@css">@label</button>
+        </form>;
+
+    /// <summary>SP, LP or Pinned: lit or not, posted to turn it over (the last of SP and LP lit stays lit).</summary>
+    private RenderFragment Toggle(string which, string label, bool on, string title) =>
+        @<form method="post" action="/phone/toggle">
+            <input type="hidden" name="@TokenField" value="@Token" />
+            <input type="hidden" name="which" value="@which" />
+            <button type="submit" id="phone-@which" class="toggle @(on ? "toggle--on" : "")" aria-pressed="@(on ? "true" : "false")" title="@title">@label</button>
+        </form>;
+}

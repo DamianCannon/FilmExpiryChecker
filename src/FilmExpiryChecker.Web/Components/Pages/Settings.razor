@@ -129,6 +129,12 @@
         <label for="min-votes">Only list films with at least</label>
         <span class="with-unit"><input id="min-votes" type="number" min="100" max="1000000" step="100" @bind="_edit.Discover.MinImdbVotes" @bind:event="oninput" /> IMDb votes</span>
         <p class="hint">Every film on your services with this many votes is listed once a day. Fewer votes means more films, but their scores mean less.</p>
+        @* #113: Discover on a phone on the home Wi-Fi. Read as the app starts. *@
+        <label class="inline"><input id="phone-enabled" type="checkbox" @bind="_edit.Phone.Enabled" /> Show Discover on phones on my home Wi-Fi</label>
+        <p class="hint">
+            Takes effect the next time the app starts. Then open <strong>http://@(PhoneHost):@_edit.Phone.Port/</strong> on your phone,
+            and add it to the Home Screen. Anyone on your Wi-Fi can see Discover and pin or hide films there; nothing else in the app is reachable from it.
+        </p>
     </fieldset>
 
     <fieldset>
@@ -375,6 +381,9 @@
 
     // A time input gives "HH:mm" (#59).
     /// <summary>Starting at sign-in only makes sense for an app that keeps running: unticking one unticks both.</summary>
+    /// <summary>The name a phone on the home network finds this PC by (#113).</summary>
+    private static string PhoneHost => FilmExpiryChecker.Web.Phone.PhoneAccess.LocalName;
+
     private void KeepRunningChanged()
     {
         if (!_edit.Background.KeepRunning) _edit.Background.StartAtSignIn = false;
