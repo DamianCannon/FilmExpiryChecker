@@ -402,32 +402,35 @@ public sealed class DiscoverPageSpecs : IDisposable
             (before, Pressed(page), string.Join(" ", Titles(page))));
     }
 
-    [Fact]
-    public void Clicking_the_only_lit_button_leaves_it_lit()
+    [Theory]
+    [InlineData("sp", "lp", "SP:false LP:true", "Feature")]
+    [InlineData("lp", "sp", "SP:true LP:false", "Short")]
+    public void Clicking_the_only_lit_button_leaves_it_lit(string off, string onlyLit, string pressed, string shown)
     {
         SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
 
         using var context = Context();
         var page = context.Render<DiscoverPage>();
-        page.Find("#discover-sp").Click();
-        page.Find("#discover-lp").Click();
+        page.Find($"#discover-{off}").Click();
+        page.Find($"#discover-{onlyLit}").Click();
 
-        Assert.Equal(("SP:false LP:true", "Feature"), (Pressed(page), string.Join(" ", Titles(page))));
+        Assert.Equal((pressed, shown), (Pressed(page), string.Join(" ", Titles(page))));
     }
 
-    [Fact]
-    public void The_sp_and_lp_choice_is_remembered()
+    [Theory]
+    [InlineData("sp", "SP:false LP:true", "Feature")]
+    [InlineData("lp", "SP:true LP:false", "Short")]
+    public void The_sp_and_lp_choice_is_remembered(string off, string pressed, string shown)
     {
         SaveCatalogue(Film("tm1", "Short", runtime: 20), Film("tm2", "Feature", runtime: 100));
 
         using (var first = Context())
-            first.Render<DiscoverPage>().Find("#discover-sp").Click();
+            first.Render<DiscoverPage>().Find($"#discover-{off}").Click();
 
         using var again = Context();
         var page = again.Render<DiscoverPage>();
-        Assert.Equal(("SP:false LP:true", "Feature"), (Pressed(page), string.Join(" ", Titles(page))));
+        Assert.Equal((pressed, shown), (Pressed(page), string.Join(" ", Titles(page))));
     }
-
     [Fact]
     public void A_settings_file_with_both_off_shows_both_lit()
     {
