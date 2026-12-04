@@ -21,7 +21,7 @@
 }
 .toggle:hover { background: var(--panel); }
 /* SP and LP (#123): two square buttons side by side, sharing a border. */
-.length-toggles { display: inline-flex; }
+.length-toggles { display: inline-flex; gap: 3px; }   /* a thin gap: two buttons, not one */
 .toggle--square {
     width: 2.25rem;
     height: 2.25rem;
@@ -29,8 +29,7 @@
     font-weight: 700;
     text-align: center;
 }
-.length-toggles .toggle--square:first-child { border-radius: 4px 0 0 4px; }
-.length-toggles .toggle--square:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+
 .toggle--on, .toggle--on:hover { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 600; }
 
 .discover-cards {
@@ -86,6 +85,8 @@
 .services { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 /* A service name that opens the film there (#124). */
 a.service { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 2px; }
+/* A film strip before a service that opens the film, as the play sign is before Trailer. */
+a.service::before { content: "🎞\FE0E"; display: inline-block; margin-right: 0.25rem; text-decoration: none; }
 a.service:hover { text-decoration: underline; }
 .service--leaving { color: var(--amber-dark); background: var(--amber-light); border-radius: 4px; padding: 0 0.3rem; font-weight: 600; }
 .genres { color: var(--muted); }
