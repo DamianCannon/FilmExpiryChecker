@@ -8,7 +8,7 @@ namespace FilmExpiryChecker.Web.Discover;
 
 /// <summary>What the Discover page shows: its cards, and the services it can be narrowed to.</summary>
 public sealed record DiscoverView(IReadOnlyList<DiscoverCard> Cards, IReadOnlyList<(int PackageId, string Name)> Services,
-    IReadOnlyList<SkippedFilm> Skipped, bool HasCatalogue);
+    IReadOnlyList<SkippedFilm> Skipped, bool HasCatalogue, IReadOnlyList<NotNowFilm> NotNow);
 
 /// <summary>
 /// Discover's films (#112), built from the saved catalogue, the films seen, Letterboxd's ratings, the films skipped
@@ -29,6 +29,8 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
         var names = (run?.Services ?? []).DistinctBy(s => s.PackageId).ToDictionary(s => s.PackageId, s => s.ClearName);
         var onWatchlist = (run?.Films ?? []).Select(f => f.Match?.JustWatchId).OfType<string>().ToHashSet();
         var skipped = new SkippedFilmStore(data, log).All();
+        var now = time.GetUtcNow();
+        var notNow = new NotNowFilmStore(data, log).Active(now);
         var current = settings.Load();
 
         var cards = DiscoverList.Build(
@@ -37,10 +39,14 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
             skipped.Select(s => s.Id).ToHashSet(),
             onWatchlist,
             names,
-            time.GetUtcNow(), time.LocalTimeZone, current.JustWatch.ExpiringSoonDays);
+            now, time.LocalTimeZone, current.JustWatch.ExpiringSoonDays,
+            notNow.ToDictionary(f => f.Id, f => f.Until));
         var services = cards.SelectMany(c => c.Services).DistinctBy(s => s.PackageId)
             .Select(s => (s.PackageId, s.Name)).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return new DiscoverView(cards, services, skipped.OrderByDescending(s => s.SkippedAt).ToList(), catalogue.Films.Count > 0);
+        // A film put off that's back early (leaving soon) has its card again, so it's not listed as put off.
+        var shown = cards.Select(c => c.Film.Id).ToHashSet();
+        return new DiscoverView(cards, services, skipped.OrderByDescending(s => s.SkippedAt).ToList(), catalogue.Films.Count > 0,
+            notNow.Where(f => !shown.Contains(f.Id)).ToList());
     }
 
     /// <summary>The saved catalogue, read again only when the file has changed. Not to be changed: it's shared.</summary>

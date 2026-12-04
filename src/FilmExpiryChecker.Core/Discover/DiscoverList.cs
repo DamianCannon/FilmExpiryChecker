@@ -51,16 +51,22 @@ public sealed record DiscoverCard(
 /// <summary>What Discover is narrowed to (#112). Each null means "any".</summary>
 public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null);
 
-/// <summary>Discover's cards: the films still to see, best first, without those skipped.</summary>
+/// <summary>Discover's cards: the films still to see, best first, without those skipped or put off.</summary>
 public static class DiscoverList
 {
+    /// <param name="skipped">Films hidden with Never: never shown.</param>
+    /// <param name="notNow">
+    /// Films hidden with Not Now (#121), and when each comes back: hidden until then, unless it's leaving one of the
+    /// services within the "leaving soon" days, so it isn't missed.
+    /// </param>
     public static List<DiscoverCard> Build(
         IEnumerable<CatalogueFilm> stillToSee,
         IReadOnlyDictionary<string, LetterboxdFacts> letterboxd,
         IReadOnlySet<string> skipped,
         IReadOnlySet<string> onWatchlist,
         IReadOnlyDictionary<int, string> serviceNames,
-        DateTimeOffset now, TimeZoneInfo zone, int leavingSoonDays) =>
+        DateTimeOffset now, TimeZoneInfo zone, int leavingSoonDays,
+        IReadOnlyDictionary<string, DateTimeOffset>? notNow = null) =>
         stillToSee
             .Where(f => !skipped.Contains(f.Id))
             .DistinctBy(f => f.Id)
@@ -77,6 +83,7 @@ public static class DiscoverList
                     onWatchlist.Contains(f.Id),
                     f.Genres.Select(Genre.Name).ToList());
             })
+            .Where(c => notNow is null || !notNow.TryGetValue(c.Film.Id, out var until) || now >= until || c.LeavingSoon)
             .OrderByDescending(c => c.Score ?? -1)
             .ThenByDescending(c => c.Film.ImdbVotes ?? 0)
             .ThenBy(c => c.Film.Title, StringComparer.OrdinalIgnoreCase)

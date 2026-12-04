@@ -117,7 +117,8 @@ else
                         <p class="synopsis">@synopsis</p>
                     }
                     <p class="card-actions">
-                        <button type="button" class="skip" @onclick="() => Skip(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Skip</button>
+                        <button type="button" class="never" @onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
+                        <button type="button" class="not-now" @onclick="() => NotNow(card.Film)" title="Hide this film for a week (sooner if it starts leaving soon)">Not Now</button>
                     </p>
                 </div>
             </article>
@@ -127,6 +128,22 @@ else
     {
         <p class="show-more"><button type="button" @onclick="ShowMore">Show @Math.Min(PageSize, _shown.Count - _showing) more</button></p>
     }
+}
+
+@if (_view.NotNow.Count > 0)
+{
+    <details class="not-now-list">
+        <summary>Not now (@_view.NotNow.Count)</summary>
+        <ul>
+            @foreach (var film in _view.NotNow)
+            {
+                <li @key="film.Id">@film.Title@(film.Year is { } y ? $" ({y})" : "")
+                    <span class="back-on">back @BackOn(film)</span>
+                    <button type="button" class="bring-back" @onclick="() => BringBackNow(film.Id)">Bring back</button>
+                </li>
+            }
+        </ul>
+    </details>
 }
 
 @if (_view.Skipped.Count > 0)
@@ -151,7 +168,7 @@ else
     private static readonly int[] MinuteChoices = [90, 100, 120, 150];
     private static readonly double[] ScoreChoices = [6.0, 6.5, 7.0, 7.5, 8.0];
 
-    private DiscoverView _view = new([], [], [], false);
+    private DiscoverView _view = new([], [], [], false, []);
     private List<DiscoverCard> _shown = [];
     private int _showing = PageSize;
     private string _service = "", _minutes = "", _score = "";
@@ -203,9 +220,17 @@ else
 
     private void ShowMore() => _showing += PageSize;
 
-    private void Skip(CatalogueFilm film)
+    /// <summary>Hides the film for good: Skip until #121, and still kept in the Skipped list.</summary>
+    private void Never(CatalogueFilm film)
     {
         new SkippedFilmStore(Data).Skip(film, Time.GetUtcNow());
+        Reload();
+    }
+
+    /// <summary>Hides the film for a week (#121).</summary>
+    private void NotNow(CatalogueFilm film)
+    {
+        new NotNowFilmStore(Data).PutOff(film, Time.GetUtcNow());
         Reload();
     }
 
@@ -214,6 +239,16 @@ else
         new SkippedFilmStore(Data).BringBack(id);
         Reload();
     }
+
+    private void BringBackNow(string id)
+    {
+        new NotNowFilmStore(Data).BringBack(id);
+        Reload();
+    }
+
+    /// <summary>"Thu 10 Dec": the day a film put off comes back, in the PC's time zone.</summary>
+    private string BackOn(NotNowFilm film) =>
+        TimeZoneInfo.ConvertTime(film.Until, Time.LocalTimeZone).ToString("ddd d MMM", CultureInfo.InvariantCulture);
 
     private static string TitleLink(DiscoverCard card) =>
         card.LetterboxdSlug is { } slug ? $"https://letterboxd.com/film/{slug}/"
