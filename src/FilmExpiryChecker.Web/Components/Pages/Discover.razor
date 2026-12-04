@@ -53,6 +53,13 @@ else
                 }
             </select>
         </label>
+        @* SP under an hour, LP an hour or more (#123): on top of "Longest". The last one lit can't be turned off. *@
+        <span class="length-toggles" role="group" aria-label="Film length">
+            <button type="button" id="discover-sp" class="toggle toggle--square @(_shorts ? "toggle--on" : "")" aria-pressed="@(_shorts ? "true" : "false")"
+                    @onclick="ToggleShorts" title="Short films, under 60 minutes">SP</button>
+            <button type="button" id="discover-lp" class="toggle toggle--square @(_features ? "toggle--on" : "")" aria-pressed="@(_features ? "true" : "false")"
+                    @onclick="ToggleFeatures" title="Feature films, 60 minutes or longer">LP</button>
+        </span>
         <button type="button" id="discover-pinned" class="toggle @(_pinnedOnly ? "toggle--on" : "")" aria-pressed="@(_pinnedOnly ? "true" : "false")"
                 @onclick="TogglePinned" title="Show only the films you've pinned">📌 Pinned</button>
         <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")</span>
@@ -188,7 +195,7 @@ else
     private List<DiscoverCard> _shown = [];
     private int _showing = PageSize;
     private string _service = "", _minutes = "", _score = "";
-    private bool _pinnedOnly;
+    private bool _pinnedOnly, _shorts = true, _features = true;
 
     protected override void OnInitialized()
     {
@@ -197,6 +204,9 @@ else
         _minutes = display.DiscoverMaxMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
         _score = display.DiscoverMinScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
         _pinnedOnly = display.DiscoverPinnedOnly;
+        _shorts = !display.DiscoverHideShorts;
+        _features = !display.DiscoverHideFeatures;
+        if (!_shorts && !_features) _shorts = _features = true;   // a settings file edited by hand
         Reload();
         Latest.Changed += OnChanged;
         Current.Changed += OnChanged;
@@ -215,7 +225,9 @@ else
             service,
             int.TryParse(_minutes, CultureInfo.InvariantCulture, out var m) ? m : null,
             double.TryParse(_score, CultureInfo.InvariantCulture, out var sc) ? sc : null,
-            _pinnedOnly);
+            _pinnedOnly,
+            _shorts,
+            _features);
     }
 
     private void Reload()
@@ -235,6 +247,8 @@ else
             d.DiscoverMaxMinutes = filters.MaxMinutes;
             d.DiscoverMinScore = filters.MinScore;
             d.DiscoverPinnedOnly = filters.PinnedOnly;
+            d.DiscoverHideShorts = !filters.Shorts;
+            d.DiscoverHideFeatures = !filters.Features;
         });
     }
 
@@ -266,6 +280,20 @@ else
     {
         new PinnedFilmStore(Data).Unpin(id);
         Reload();
+    }
+
+    private void ToggleShorts()
+    {
+        if (_shorts && !_features) return;   // the last one lit stays lit
+        _shorts = !_shorts;
+        FiltersChanged();
+    }
+
+    private void ToggleFeatures()
+    {
+        if (_features && !_shorts) return;
+        _features = !_features;
+        FiltersChanged();
     }
 
     private void TogglePinned()

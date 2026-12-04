@@ -90,6 +90,11 @@ public class DisplaySettings
     /// <summary>Discover shows only the pinned films (#122).</summary>
     public bool DiscoverPinnedOnly { get; set; }
 
+    /// <summary>Discover's SP and LP toggles (#123), stored as "hidden" so both start lit. Never both true.</summary>
+    public bool DiscoverHideShorts { get; set; }
+
+    public bool DiscoverHideFeatures { get; set; }
+
     /// <summary>The named value, or <paramref name="usual"/> if it isn't one.</summary>
     public static T Parse<T>(string name, T usual) where T : struct, Enum =>
         Enum.TryParse<T>(name, ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : usual;
