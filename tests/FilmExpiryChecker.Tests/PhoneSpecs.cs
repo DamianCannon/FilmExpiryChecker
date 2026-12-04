@@ -189,13 +189,16 @@ public sealed class PhoneSpecs : IDisposable
     {
         using var app = App();
 
-        var (page, _, _, _) = await Open(app);
+        var (page, _, field, _) = await Open(app);
         var heat = page.Body[page.Body.IndexOf("id=\"film-tm1\"", StringComparison.Ordinal)..];
         heat = heat[..heat.IndexOf("</article>", StringComparison.Ordinal)];
+        var titleHref = Regex.Match(heat, @"<h2>\s*<a href=""(?<href>[^""]+)""").Groups["href"].Value;
+        var serviceHref = Regex.Match(heat, @"<a class=""watch service[^""]*"" href=""(?<href>[^""]+)""").Groups["href"].Value;
 
-        Assert.Equal((false, true, true, true, true, true, true),
+        Assert.Equal((false, "https://www.netflix.com/title/70060011", "https://www.netflix.com/title/70060011", 3, true, true, true, true),
             (page.Body.Contains("blazor.web.js", StringComparison.Ordinal),
-             heat.Contains("href=\"https://www.netflix.com/title/70060011\"", StringComparison.Ordinal),
+             titleHref, serviceHref,
+             Regex.Matches(heat, $@"<input type=""hidden"" name=""{Regex.Escape(field)}"" value=""[^""]+""").Count,   // each button's form has its token
              heat.Contains("href=\"https://letterboxd.com/imdb/tt0113277/\"", StringComparison.Ordinal),
              heat.Contains("A thief &amp; a detective.", StringComparison.Ordinal),
              heat.Contains("action=\"/phone/pin\"", StringComparison.Ordinal),
