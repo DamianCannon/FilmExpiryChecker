@@ -549,6 +549,18 @@ public sealed class DiscoverPageSpecs : IDisposable
     }
 
     [Fact]
+    public void A_film_pinned_elsewhere_such_as_on_the_phone_moves_up_on_an_open_page()
+    {
+        SaveCatalogue(Film("tm1", "Best", imdb: 9.0), Film("tm2", "Fair", imdb: 6.0));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        context.Services.GetRequiredService<DiscoverActions>().Pin(Film("tm2", "Fair"));
+
+        page.WaitForAssertion(() => Assert.Equal("Fair Best", string.Join(" ", Titles(page))));
+    }
+
+    [Fact]
     public void The_pinned_toggle_shows_only_pinned_films_says_it_is_on_and_is_remembered()
     {
         SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
