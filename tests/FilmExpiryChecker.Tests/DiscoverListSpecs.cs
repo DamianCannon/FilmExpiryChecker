@@ -288,6 +288,19 @@ public sealed class DiscoverListSpecs : IDisposable
     }
 
     [Fact]
+    public async Task The_catalogue_query_asks_for_each_offers_web_address()
+    {
+        var http = new FakeHttp(_ => FakeHttp.Json(Fixture.Read("justwatch-catalogue-with-offers.json")));
+        var client = new JustWatchClient(new HttpClient(http), "GB", new JustWatchCache(_temp.File("cache.json"), 7),
+            time: new FixedClock(Now, instantWaits: true));
+
+        await client.GetCatalogueAsync([new Package { PackageId = 8, ShortName = "nfx", ClearName = "Netflix" }], 5000);
+
+        var offers = System.Text.RegularExpressions.Regex.Match(http.RequestBodies.First(), @"offers\(country[^{]*\{(?<fields>[^}]*)").Groups["fields"].Value;
+        Assert.Contains("standardWebURL", offers);
+    }
+
+    [Fact]
     public void A_catalogue_saved_before_web_addresses_were_fetched_is_fetched_again()
     {
         var data = new DataFolder(_temp.Path);
