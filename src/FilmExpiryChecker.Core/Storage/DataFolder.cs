@@ -35,6 +35,8 @@ public sealed class DataFolder
 
     /// <summary>The films skipped on Discover (#112): the owner's choices, so beside the settings, not in the cache.</summary>
     public string SkippedFilmsFile => Path.Combine(Root, "skipped-films.json");
+    /// <summary>The films put off for a while on Discover (#121): the owner's choices too.</summary>
+    public string NotNowFilmsFile => Path.Combine(Root, "not-now-films.json");
     public string RunsFolder => Path.Combine(Root, "runs");
     public string ReportsFolder => Path.Combine(Root, "reports");
     public string LogsFolder => Path.Combine(Root, "logs");

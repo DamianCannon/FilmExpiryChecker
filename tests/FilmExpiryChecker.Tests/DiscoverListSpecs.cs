@@ -99,6 +99,53 @@ public sealed class DiscoverListSpecs : IDisposable
 
     [Fact] public void A_genre_not_known_shows_its_code() => Assert.Equal("xyz", Genre.Name("xyz"));
 
+    // ── Not Now (#121) ─────────────────────────────────────────────────────────
+
+    private static string ShownAt(DateTimeOffset at, params CatalogueFilm[] films)
+    {
+        var notNow = new Dictionary<string, DateTimeOffset> { ["tm1"] = new NotNowFilm("tm1", "tm1", 2000, Now).Until };
+        return DiscoverList.Build(films, new Dictionary<string, LetterboxdFacts>(), new HashSet<string>(), new HashSet<string>(), Names, at, TimeZoneInfo.Utc, 14, notNow)
+            .Select(c => c.Film.Id).Order().Aggregate((a, b) => $"{a} {b}");
+    }
+
+    [Fact]
+    public void A_film_put_off_is_hidden_until_the_moment_seven_days_on_and_back_from_then() =>
+        Assert.Equal(("tm2", "tm2", "tm1 tm2"),
+            (ShownAt(Now.AddDays(6), Film("tm1"), Film("tm2")),
+             ShownAt(Now.AddDays(7).AddSeconds(-1), Film("tm1"), Film("tm2")),
+             ShownAt(Now.AddDays(7), Film("tm1"), Film("tm2"))));
+
+    [Fact]
+    public void A_film_put_off_that_is_leaving_within_the_leaving_soon_days_is_shown_early()
+    {
+        var leaving = Film("tm1");
+        leaving.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);   // 8 days from the next day, within 14
+
+        Assert.Equal("tm1 tm2", ShownAt(Now.AddDays(1), leaving, Film("tm2")));
+    }
+
+    [Fact]
+    public void A_film_put_off_leaving_beyond_the_leaving_soon_days_stays_hidden()
+    {
+        var leaving = Film("tm1");
+        leaving.Leaving[8] = new DateTime(2027, 1, 30, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.Equal("tm2", ShownAt(Now.AddDays(1), leaving, Film("tm2")));
+    }
+
+    [Fact]
+    public void Putting_off_a_film_again_starts_its_seven_days_again_and_drops_those_already_back()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        new NotNowFilmStore(data).PutOff(Film("tm1"), Now);
+        new NotNowFilmStore(data).PutOff(Film("tm2"), Now.AddDays(8));
+        new NotNowFilmStore(data).PutOff(Film("tm2"), Now.AddDays(9));
+
+        Assert.Equal("tm2:" + Now.AddDays(16).ToString("O"),
+            string.Join(" ", new NotNowFilmStore(data).All().Select(f => $"{f.Id}:{f.Until:O}")));
+    }
+
     // ── Leaving dates ──────────────────────────────────────────────────────────
 
     [Fact]

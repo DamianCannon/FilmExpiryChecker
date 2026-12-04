@@ -13,7 +13,7 @@ using DiscoverPage = FilmExpiryChecker.Web.Components.Pages.Discover;
 
 namespace FilmExpiryChecker.Tests;
 
-/// <summary>The Discover page (#112): one card per unseen film, best first, with filters, Skip and the watchlist mark.</summary>
+/// <summary>The Discover page (#112): one card per unseen film, best first, with filters, Never and Not Now, and the watchlist mark.</summary>
 public sealed class DiscoverPageSpecs : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
@@ -65,11 +65,11 @@ public sealed class DiscoverPageSpecs : IDisposable
         };
 
     /// <summary>A fresh page, as on opening it again (or after a restart: nothing is kept but the data folder).</summary>
-    private BunitContext Context()
+    private BunitContext Context(DateTimeOffset? at = null)
     {
         var context = new BunitContext();
         var latest = new LatestResults(_data);
-        var clock = new FixedClock(Now);
+        var clock = new FixedClock(at ?? Now);
         context.Services.AddSingleton(_data);
         context.Services.AddSingleton(_current);
         context.Services.AddSingleton(latest);
@@ -276,21 +276,34 @@ public sealed class DiscoverPageSpecs : IDisposable
         Assert.Equal(2, Titles(context.Render<DiscoverPage>()).Count);
     }
 
-    // ── Skip ───────────────────────────────────────────────────────────────────
+    // ── Never and Not Now (#121) ───────────────────────────────────────────────
 
     [Fact]
-    public void Skip_hides_the_film_for_good_and_bring_back_undoes_it()
+    public void Each_card_has_never_and_not_now_and_no_skip()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm1");
+
+        Assert.Equal(("Never", "Not Now", 0),
+            (card.QuerySelector("button.never")?.TextContent, card.QuerySelector("button.not-now")?.TextContent,
+             card.QuerySelectorAll("button").Count(b => b.TextContent.Trim() == "Skip")));
+    }
+
+    [Fact]
+    public void Never_hides_the_film_for_good_and_bring_back_undoes_it()
     {
         SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
 
         using (var first = Context())
         {
             var page = first.Render<DiscoverPage>();
-            Card(page, "tm1").QuerySelector("button.skip")!.Click();
+            Card(page, "tm1").QuerySelector("button.never")!.Click();
             Assert.Equal(["Ronin"], Titles(page));
         }
 
-        using var afterRestart = Context();
+        using var afterRestart = Context(Now.AddYears(1));
         var again = afterRestart.Render<DiscoverPage>();
         Assert.Equal(["Ronin"], Titles(again));
         Assert.Contains("Heat (2000)", again.Find(".skipped li").TextContent);
@@ -300,6 +313,76 @@ public sealed class DiscoverPageSpecs : IDisposable
         Assert.Equal(["Heat", "Ronin"], Titles(again).Order().ToList());
     }
 
+    [Fact]
+    public void A_film_skipped_before_never_existed_is_still_hidden()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+        // As #112's Skip saved it.
+        File.WriteAllText(_data.SkippedFilmsFile, """[{"Id":"tm1","Title":"Heat","Year":2000,"SkippedAt":"2026-12-01T10:00:00+00:00"}]""");
+
+        using var context = Context();
+
+        Assert.Equal(["Ronin"], Titles(context.Render<DiscoverPage>()));
+    }
+
+    [Fact]
+    public void Not_now_hides_the_film_through_a_restart_and_lists_the_day_it_comes_back()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+
+        using (var first = Context())
+        {
+            var page = first.Render<DiscoverPage>();
+            Card(page, "tm1").QuerySelector("button.not-now")!.Click();
+            Assert.Equal(["Ronin"], Titles(page));
+        }
+
+        using var afterRestart = Context(Now.AddDays(6));
+        var again = afterRestart.Render<DiscoverPage>();
+        var listed = again.Find(".not-now-list li").TextContent;
+
+        Assert.Equal(("Ronin", true, true, 0),
+            (string.Join(" ", Titles(again)), listed.Contains("Heat (2000)"), listed.Contains("back Thu 10 Dec"), again.FindAll(".skipped").Count));
+    }
+
+    [Fact]
+    public void A_film_put_off_comes_back_by_itself_seven_days_later()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+        new NotNowFilmStore(_data).PutOff(Film("tm1", "Heat"), Now);
+
+        using var context = Context(Now.AddDays(7));
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Heat Ronin", 0), (string.Join(" ", Titles(page).Order()), page.FindAll(".not-now-list").Count));
+    }
+
+    [Fact]
+    public void Bring_back_shows_a_film_put_off_at_once()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));
+        new NotNowFilmStore(_data).PutOff(Film("tm1", "Heat"), Now);
+
+        using var context = Context(Now.AddDays(1));
+        var page = context.Render<DiscoverPage>();
+        page.Find(".not-now-list button.bring-back").Click();
+
+        Assert.Equal(["Heat", "Ronin"], Titles(page).Order().ToList());
+    }
+
+    [Fact]
+    public void A_film_put_off_that_starts_leaving_soon_is_back_early_and_not_listed_as_put_off()
+    {
+        var leaving = Film("tm1", "Heat");
+        leaving.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);   // 9 days from Now, within 14
+        SaveCatalogue(leaving, Film("tm2", "Ronin"));
+        new NotNowFilmStore(_data).PutOff(leaving, Now);
+
+        using var context = Context(Now.AddDays(1));
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Heat Ronin", 0), (string.Join(" ", Titles(page).Order()), page.FindAll(".not-now-list").Count));
+    }
     // ── Many films ─────────────────────────────────────────────────────────────
 
     [Fact]

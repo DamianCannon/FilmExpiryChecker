@@ -67,7 +67,7 @@
 
 .card-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.4rem !important; }
 .trailer { font-weight: 600; color: var(--accent); }
-.skip, .bring-back, .show-more button {
+.never, .not-now, .bring-back, .show-more button {
     font: inherit;
     font-size: 13px;
     padding: 0.15rem 0.6rem;
@@ -76,10 +76,11 @@
     background: var(--panel);
     cursor: pointer;
 }
-.skip:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
+.never:hover, .not-now:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
 
 .show-more { text-align: center; margin: 1rem 0; }
-.skipped { margin-top: 1.5rem; }
-.skipped ul { padding-left: 1.25rem; }
-.skipped li { margin: 0.2rem 0; }
+.skipped, .not-now-list { margin-top: 1.5rem; }
+.skipped ul, .not-now-list ul { padding-left: 1.25rem; }
+.skipped li, .not-now-list li { margin: 0.2rem 0; }
+.back-on { color: var(--muted); font-size: 13px; margin: 0 0.4rem; }
 .discover-none { color: var(--muted); }
