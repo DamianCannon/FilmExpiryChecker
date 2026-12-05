@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace FilmExpiryChecker.Web.Phone;
 
+/// <summary>Undo for a film just hidden: the action that brings it back, what hid it ("Never"), and the film.</summary>
+public sealed record PhoneUndo(string Action, string Label, string Id, string Title);
+
 /// <summary>
 /// The phone pages (#113): plain server-rendered pages with form POSTs, and nothing else. Every request on the
 /// home-network port comes here and goes no further, so none of the app's live pages, its <c>/_blazor</c> connection
@@ -101,10 +104,24 @@ public static class PhoneSite
             [nameof(PhoneDiscover.TokenField)] = tokens.FormFieldName,
             [nameof(PhoneDiscover.Token)] = tokens.RequestToken,
             [nameof(PhoneDiscover.Zone)] = services.GetRequiredService<TimeProvider>().LocalTimeZone,
+            [nameof(PhoneDiscover.Undo)] = UndoFor(view, context.Request.Query["undo"].ToString(), context.Request.Query["film"].ToString()),
         });
         context.Response.Headers.CacheControl = "no-store";
         await page.ExecuteAsync(context);
     }
+
+    /// <summary>
+    /// Undo, offered only for a film that is hidden the way the address says: the title comes from the Skipped or Not
+    /// now list, never from the address.
+    /// </summary>
+    private static PhoneUndo? UndoFor(DiscoverView view, string undo, string id) => undo switch
+    {
+        "never" when view.Skipped.FirstOrDefault(f => f.Id == id) is { } film => new("bring-back", "Never", film.Id, Titled(film.Title, film.Year)),
+        "not-now" when view.NotNow.FirstOrDefault(f => f.Id == id) is { } film => new("bring-back-now", "Not now", film.Id, Titled(film.Title, film.Year)),
+        _ => null,
+    };
+
+    private static string Titled(string title, int? year) => year is { } y ? $"{title} ({y})" : title;
 
     /// <summary>A card's button or a filter, then back to the page (and the card).</summary>
     private static async Task PostAsync(HttpContext context, string action)
@@ -127,13 +144,20 @@ public static class PhoneSite
         var source = services.GetRequiredService<DiscoverSource>();
         var current = services.GetRequiredService<CurrentSettings>();
         CatalogueFilm? Film() => source.Load().Cards.FirstOrDefault(c => c.Film.Id == id)?.Film;
+        string? undo = null;
 
         switch (action)
         {
             case "pin" when Film() is { } film: actions.Pin(film); break;
             case "unpin" when id.Length > 0: actions.Unpin(id); break;
-            case "never" when Film() is { } film: actions.Never(film); break;
-            case "not-now" when Film() is { } film: actions.NotNow(film); break;
+            case "never" or "not-now" when Film() is { } film:
+                // Back to the card that takes its place, with Undo for the one hidden.
+                var hidden = id;
+                id = NextCard(source.Load(), current, id) ?? "";
+                if (action == "never") actions.Never(film);
+                else actions.NotNow(film);
+                undo = $"undo={action}&film={Uri.EscapeDataString(hidden)}";
+                break;
             case "bring-back" when id.Length > 0: actions.BringBack(id); break;
             case "bring-back-now" when id.Length > 0: actions.BringBackNow(id); break;
             case "toggle":
@@ -163,11 +187,20 @@ public static class PhoneSite
                 return;
         }
 
-        var back = show > PageSize ? $"{Page}?show={show}" : Page;
+        var query = string.Join("&", new[] { show > PageSize ? $"show={show}" : null, undo }.OfType<string>());
+        var back = query.Length > 0 ? $"{Page}?{query}" : Page;
         // Back to the card, so a tap doesn't lose the place: an ID is the catalogue's ("tm123"), kept to safe characters.
         if (id.Length > 0 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) back += $"#film-{id}";
         context.Response.StatusCode = StatusCodes.Status303SeeOther;
         context.Response.Headers.Location = back;
+    }
+
+    /// <summary>The card after <paramref name="id"/> as the page lists them (else the one before), to land on once it's hidden.</summary>
+    private static string? NextCard(DiscoverView view, CurrentSettings current, string id)
+    {
+        var shown = DiscoverList.Filter(view.Cards, DiscoverChoices.From(current.Load().Display, view.Services));
+        var at = shown.FindIndex(c => c.Film.Id == id);
+        return at < 0 ? null : at + 1 < shown.Count ? shown[at + 1].Film.Id : at > 0 ? shown[at - 1].Film.Id : null;
     }
 
     /// <summary>For Add to Home Screen: the app's name and icon, opening the phone Discover full screen.</summary>

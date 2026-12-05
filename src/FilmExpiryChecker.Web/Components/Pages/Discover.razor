@@ -18,7 +18,8 @@
 <PageTitle>Film Expiry Checker — Discover</PageTitle>
 
 <h1>Discover</h1>
-<p class="hint">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read.</p>
+<p class="hint">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read. Click a score to pin the film to the top.</p>
+<p class="hint edge-key"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</p>
 
 @if (!_view.HasCatalogue)
 {
@@ -75,7 +76,7 @@ else
     <div class="discover-cards">
         @foreach (var card in _shown.Take(_showing))
         {
-            <article class="film-card @(card.LeavingSoon ? "film-card--leaving" : "") @(card.Pinned ? "film-card--pinned" : "")" @key="card.Film.Id" data-film="@card.Film.Id">
+            <article class="film-card film-card--@card.Edge.ToString().ToLowerInvariant()" @key="card.Film.Id" data-film="@card.Film.Id">
                 @if (card.PosterUrl is { } poster)
                 {
                     <img class="poster" src="@poster" alt="" loading="lazy" width="111" height="164" />
@@ -92,7 +93,11 @@ else
                             @* The space inside: whitespace alone between the title and the year would be trimmed away. *@
                             <span class="year"> (@year)</span>
                         }
-                        <span class="score" title="Score out of 10">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span>
+                        @* The score is the pin (owner's review of #113): lit when pinned, tapped to pin or unpin. *@
+                        <button type="button" class="score" aria-pressed="@(card.Pinned ? "true" : "false")"
+                                aria-label="@($"{(card.Pinned ? "Unpin" : "Pin")} {card.Film.Title}")"
+                                title="@(card.Pinned ? "Pinned: click to take it off the top" : "Score out of 10: click to pin it to the top")"
+                                @onclick="() => TogglePin(card)"><span class="score-value">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span><span class="pin-mark" aria-hidden="true">📌</span></button>
                     </h2>
                     <p class="facts">
                         @if (card.Film.Runtime is { } runtime)
@@ -104,13 +109,10 @@ else
                                     Href="@(card.Film.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
                             <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" Href="@card.LetterboxdUrl" />
                         </span>
+                        @* Shown by the card's teal edge; said for screen readers. *@
                         @if (card.OnWatchlist)
                         {
-                            <span class="badge on-watchlist">On your watchlist</span>
-                        }
-                        @if (card.Pinned)
-                        {
-                            <span class="badge pinned">📌 Pinned</span>
+                            <span class="on-watchlist visually-hidden">On your watchlist</span>
                         }
                     </p>
                     <p class="services">
@@ -140,15 +142,7 @@ else
                         <p class="synopsis">@synopsis</p>
                     }
                     <p class="card-actions">
-                        @if (card.Pinned)
-                        {
-                            <button type="button" class="pin" @onclick="() => Unpin(card.Film.Id)" title="Take this film off the top">Unpin</button>
-                        }
-                        else
-                        {
-                            <button type="button" class="pin" @onclick="() => Pin(card.Film)" title="Keep this film at the top">Pin</button>
-                        }
-                        <button type="button" class="never"@onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
+                        <button type="button" class="never" @onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
                         <button type="button" class="not-now" @onclick="() => NotNow(card.Film)" title="Hide this film for a week (sooner if it starts leaving soon)">Not Now</button>
                     </p>
                 </div>
@@ -277,15 +271,10 @@ else
         Reload();
     }
 
-    private void Pin(CatalogueFilm film)
+    private void TogglePin(DiscoverCard card)
     {
-        Actions.Pin(film);
-        Reload();
-    }
-
-    private void Unpin(string id)
-    {
-        Actions.Unpin(id);
+        if (card.Pinned) Actions.Unpin(card.Film.Id);
+        else Actions.Pin(card.Film);
         Reload();
     }
 

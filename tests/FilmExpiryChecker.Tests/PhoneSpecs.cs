@@ -260,6 +260,92 @@ public sealed class PhoneSpecs : IDisposable
              page.Body.Contains("id=\"film-tm1\"", StringComparison.Ordinal), page.Body.Contains("id=\"film-tm2\"", StringComparison.Ordinal)));
     }
 
+    /// <summary>One card's markup, from its opening tag to its end.</summary>
+    private static string CardHtml(string body, string id)
+    {
+        var start = body.LastIndexOf("<article", body.IndexOf($"id=\"film-{id}\"", StringComparison.Ordinal), StringComparison.Ordinal);
+        return body[start..(body.IndexOf("</article>", start, StringComparison.Ordinal))];
+    }
+
+    // ── The phone layout (owner's review of #113) ──────────────────────────────
+
+    [Fact]
+    public async Task The_score_is_the_pin_lit_and_unpinning_once_pinned_and_the_card_has_a_red_edge()
+    {
+        using var app = App();
+        var (before, _, _, _) = await Open(app);
+
+        await Post(app, "pin", "tm1");
+        var (after, _, _, _) = await Open(app);
+        var was = CardHtml(before.Body, "tm1");
+        var now = CardHtml(after.Body, "tm1");
+
+        Assert.Equal(("action=\"/phone/pin\"", "aria-pressed=\"false\"", "card--plain", "action=\"/phone/unpin\"", "aria-pressed=\"true\"", "card--pinned", "8.3"),
+            (Regex.Match(was, @"action=""/phone/u?n?pin""").Value, Regex.Match(was, @"class=""score"" aria-pressed=""\w+""").Value[14..], Regex.Match(was, @"card--\w+").Value,
+             Regex.Match(now, @"action=""/phone/u?n?pin""").Value, Regex.Match(now, @"class=""score"" aria-pressed=""\w+""").Value[14..], Regex.Match(now, @"card--\w+").Value,
+             Regex.Match(now, @"<span class=""score-value"">([^<]+)</span>").Groups[1].Value));
+    }
+
+    [Fact]
+    public async Task Never_lands_on_the_next_card_with_an_undo_naming_the_film_and_undo_brings_it_back()
+    {
+        using var app = App();
+
+        var never = await Post(app, "never", "tm1");
+        var landed = await Send(app, "GET", never.Location![..never.Location!.IndexOf('#')]);
+        var undo = Regex.Match(landed.Body, @"<form class=""undo""[^>]*action=""(?<action>[^""]+)"".*?<span>(?<text>.*?)</span>", RegexOptions.Singleline);
+        await Post(app, "bring-back", "tm1");
+
+        Assert.Equal(("/phone?undo=never&film=tm1#film-tm2", "/phone/bring-back", "Never: <b>Heat (1995)</b>", 0),
+            (never.Location, undo.Groups["action"].Value, undo.Groups["text"].Value, new SkippedFilmStore(Data).All().Count));
+    }
+
+    [Fact]
+    public async Task Not_now_offers_undo_by_bringing_it_back_now()
+    {
+        using var app = App();
+
+        var notNow = await Post(app, "not-now", "tm2");
+        var landed = await Send(app, "GET", notNow.Location![..notNow.Location!.IndexOf('#')]);
+
+        Assert.Equal(("/phone?undo=not-now&film=tm2#film-tm1", true),
+            (notNow.Location, landed.Body.Contains("action=\"/phone/bring-back-now\"", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("/phone?undo=never&film=tm1")]                    // not skipped
+    [InlineData("/phone?undo=not-now&film=tm1")]                  // not put off
+    [InlineData("/phone?undo=bring-back&film=tm1")]               // not an undo
+    [InlineData("/phone?undo=never&film=%3Cb%3EHi%3C%2Fb%3E")]    // not a film at all
+    public async Task Undo_is_offered_only_for_a_film_hidden_that_way(string address)
+    {
+        using var app = App();
+
+        var page = await Send(app, "GET", address);
+
+        Assert.Equal((200, false), (page.Status, page.Body.Contains("class=\"undo\"", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_watchlist_film_has_a_teal_edge_and_says_so_to_screen_readers_with_no_badge()
+    {
+        using var app = App();
+        new RunStore(Data).Save(new SavedRun
+        {
+            RanAt = Now, Username = "example-user", Region = "GB", ExpiringSoonDays = 14, MyServices = ["8"],
+            Services = [new FilmExpiryChecker.JustWatch.Package { PackageId = 8, ClearName = "Netflix" }],
+            Films = [new SavedFilm { Film = new FilmExpiryChecker.Letterboxd.WatchlistFilm { Title = "Heat", FilmId = "1", Slug = "heat" }, Offers = [],
+                Match = new FilmExpiryChecker.JustWatch.TitleMatch("tm1", "Heat", null, null, null, null) }],
+        });
+
+        var (page, _, _, _) = await Open(app);
+        var heat = CardHtml(page.Body, "tm1");
+
+        Assert.Equal(("card--watchlist", true, false),
+            (Regex.Match(heat, @"card--\w+").Value, heat.Contains("class=\"on-watchlist visually-hidden\"", StringComparison.Ordinal),
+             heat.Contains("badge", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task Turning_sp_off_on_the_phone_narrows_its_list_and_is_remembered_for_the_desktop()
     {

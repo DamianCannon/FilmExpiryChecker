@@ -112,7 +112,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var page = context.Render<DiscoverPage>();
 
-        Assert.Equal(("Unrated Rated", "7.5"), (string.Join(" ", Titles(page)), Card(page, "tm1").QuerySelector(".score")!.TextContent));
+        Assert.Equal(("Unrated Rated", "7.5"), (string.Join(" ", Titles(page)), Card(page, "tm1").QuerySelector(".score-value")!.TextContent));
     }
 
     [Fact]
@@ -533,19 +533,49 @@ public sealed class DiscoverPageSpecs : IDisposable
         using (var first = Context())
         {
             var page = first.Render<DiscoverPage>();
-            Card(page, "tm2").QuerySelector("button.pin")!.Click();
+            Card(page, "tm2").QuerySelector("button.score")!.Click();
             Assert.Equal("Fair Best", string.Join(" ", Titles(page)));
         }
 
         using var afterRestart = Context();
         var again = afterRestart.Render<DiscoverPage>();
-        var pinned = Card(again, "tm2");
-        var marked = (string.Join(" ", Titles(again)), pinned.QuerySelector(".pinned")?.TextContent, pinned.QuerySelector("button.pin")!.TextContent,
-            Card(again, "tm1").QuerySelector(".pinned") is null);
+        var pinned = Card(again, "tm2").QuerySelector("button.score")!;
+        var marked = (string.Join(" ", Titles(again)), pinned.GetAttribute("aria-pressed"), pinned.GetAttribute("aria-label"),
+            Card(again, "tm1").QuerySelector("button.score")!.GetAttribute("aria-pressed"));
 
-        pinned.QuerySelector("button.pin")!.Click();
+        pinned.Click();
 
-        Assert.Equal((("Fair Best", "📌 Pinned", "Unpin", true), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+        Assert.Equal((("Fair Best", "true", "Unpin Fair", "false"), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+    }
+
+    [Fact]
+    public void There_is_no_pin_button_or_pinned_badge_besides_the_score()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Heat"), Now);
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm1");
+
+        Assert.Equal(("Never Not Now", 0),
+            (string.Join(" ", card.QuerySelectorAll(".card-actions button").Select(b => b.TextContent)), card.QuerySelectorAll(".pinned, .badge").Length));
+    }
+
+    [Fact]
+    public void Each_cards_edge_says_leaving_else_pinned_else_watchlist_else_nothing()
+    {
+        SaveRun(("Heat", "tm1"), ("Ronin", "tm2"));
+        var leaving = Film("tm2", "Ronin");
+        leaving.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);   // 9 days from Now, within 14
+        SaveCatalogue(Film("tm1", "Heat"), leaving, Film("tm3", "Pinned"), Film("tm4", "Plain"));
+        new PinnedFilmStore(_data).Pin(Film("tm2", "Ronin"), Now);
+        new PinnedFilmStore(_data).Pin(Film("tm3", "Pinned"), Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        string Edge(string id) => Card(page, id).ClassList.Single(c => c.StartsWith("film-card--", StringComparison.Ordinal))["film-card--".Length..];
+
+        Assert.Equal("watchlist leaving pinned plain", string.Join(" ", new[] { "tm1", "tm2", "tm3", "tm4" }.Select(Edge)));
     }
 
     [Fact]

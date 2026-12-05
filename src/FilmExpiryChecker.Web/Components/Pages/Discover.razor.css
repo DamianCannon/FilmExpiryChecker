@@ -42,15 +42,19 @@
     display: flex;
     gap: 0.75rem;
     border: 1px solid var(--line);
-    border-left: 4px solid var(--teal);
+    border-left: 4px solid var(--grey);
     border-radius: 6px;
     padding: 0.6rem;
     background: var(--paper);
 }
-/* Leaving one of your services within the "leaving soon" days, as on Results. */
-.film-card--leaving { border-left-color: var(--amber); }
-/* Pinned to the top (#122): a teal outline, beside whichever left edge it has. */
-.film-card--pinned { box-shadow: 0 0 0 2px var(--teal-light); }
+/* The left edge says the most pressing thing about the film (owner's review of #113), as on the phone: leaving one of
+   your services within the "leaving soon" days, else pinned, else on your watchlist. */
+.film-card--leaving, .edge--leaving { border-left-color: var(--amber); }
+.film-card--pinned, .edge--pinned { border-left-color: var(--accent); }
+.film-card--watchlist, .edge--watchlist { border-left-color: var(--teal); }
+.edge-key { margin-top: -0.5rem; }
+.edge { display: inline-block; width: 0; height: 0.9em; border-left: 4px solid; vertical-align: -0.1em; margin: 0 0.3rem 0 0.75rem; }
+.edge:first-child { margin-left: 0; }
 
 .poster {
     flex: none;
@@ -66,21 +70,31 @@
 .film-card h2 a { color: var(--ink); text-decoration: none; }
 .film-card h2 a:hover { text-decoration: underline; }
 .year { color: var(--muted); font-weight: normal; }
+/* The score is the pin: an outline with a faint pin, solid teal with the pin in colour once pinned. */
 .score {
     float: right;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
     margin-left: 0.5rem;
-    padding: 0 0.4rem;
-    border-radius: 4px;
+    padding: 0.05rem 0.4rem;
+    border: 1.5px solid var(--teal-light);
+    border-radius: 6px;
     background: var(--teal-light);
     color: var(--teal-dark);
+    font: inherit;
     font-weight: 700;
+    cursor: pointer;
 }
+.score:hover { border-color: var(--teal); }
+.pin-mark { font-size: 0.75em; filter: grayscale(1); opacity: 0.35; }
+.score:hover .pin-mark { opacity: 0.7; }
+.score[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.score[aria-pressed="true"] .pin-mark { filter: none; opacity: 1; }
 
 .film-card p { margin: 0.2rem 0; font-size: 13px; }
 .facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; color: var(--muted); }
 .ratings { display: inline-flex; gap: 0.6rem; }
-.pinned { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
-.on-watchlist { background: var(--teal-light); color: var(--teal-dark); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 
 .services { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 /* A service name that opens the film there (#124). */
@@ -101,7 +115,7 @@ a.service:hover, a.trailer:hover { text-decoration: underline; }
 }
 
 .card-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.4rem !important; }
-.pin, .never, .not-now, .bring-back, .show-more button {
+.never, .not-now, .bring-back, .show-more button {
     font: inherit;
     font-size: 13px;
     padding: 0.15rem 0.6rem;
@@ -110,7 +124,7 @@ a.service:hover, a.trailer:hover { text-decoration: underline; }
     background: var(--panel);
     cursor: pointer;
 }
-.pin:hover, .never:hover, .not-now:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
+.never:hover, .not-now:hover, .bring-back:hover, .show-more button:hover { background: var(--line); }
 
 .show-more { text-align: center; margin: 1rem 0; }
 .skipped, .not-now-list { margin-top: 1.5rem; }
