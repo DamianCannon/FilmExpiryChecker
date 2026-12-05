@@ -54,7 +54,8 @@
 .film-card--leaving, .edge--leaving { border-color: var(--amber); }
 .film-card--pinned, .edge--pinned { border-color: var(--accent); }
 .film-card--watchlist, .edge--watchlist { border-color: #2563eb; }
-.edge-key { margin-top: -0.5rem; }
+.discover-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1.5rem; }
+.edge-key { margin: 0; }
 .edge:first-child { margin-left: 0; }
 
 .poster {
@@ -67,17 +68,18 @@
 }
 
 .film-card-body { min-width: 0; flex: 1; }
-.film-card h2 { font-size: 1.05rem; margin: 0 0 0.25rem; line-height: 1.3; }
+/* The title wraps in its own column; the score stays top right, on the first line. */
+.film-card h2 { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 1.05rem; margin: 0 0 0.25rem; line-height: 1.3; }
+.film-card h2 .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .film-card h2 a { color: var(--ink); text-decoration: none; }
 .film-card h2 a:hover { text-decoration: underline; }
 .year { color: var(--muted); font-weight: normal; }
 /* The score is the pin: an outline with a faint pin, solid teal with the pin in colour once pinned. */
 .score {
-    float: right;
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    margin-left: 0.5rem;
     padding: 0.05rem 0.4rem;
     border: 1.5px solid var(--teal-light);
     border-radius: 6px;

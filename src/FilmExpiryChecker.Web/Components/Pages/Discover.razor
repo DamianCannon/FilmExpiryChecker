@@ -17,9 +17,11 @@
 
 <PageTitle>Film Expiry Checker — Discover</PageTitle>
 
-<h1>Discover</h1>
-<p class="hint">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read. Click a score to pin the film to the top.</p>
-<p class="hint edge-key"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</p>
+@* The heading with the edge colours' key on its right (owner's review of #113). *@
+<div class="discover-head">
+    <h1>Discover</h1>
+    <p class="hint edge-key"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</p>
+</div>
 
 @if (!_view.HasCatalogue)
 {
@@ -64,7 +66,10 @@ else
         </span>
         <button type="button" id="discover-pinned" class="toggle @(_pinnedOnly ? "toggle--on" : "")" aria-pressed="@(_pinnedOnly ? "true" : "false")"
                 @onclick="TogglePinned" title="Show only the films you've pinned">📌 Pinned</button>
-        <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")</span>
+        <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")@if (Ranked() is { } ranked)
+            {
+                <span class="ranked" title="How many of these films have had their Letterboxd page read: their score counts Letterboxd's average"> (@ranked% ranked)</span>
+            }</span>
     </div>
 
     @if (_shown.Count == 0)
@@ -87,12 +92,12 @@ else
                 }
                 <div class="film-card-body">
                     <h2>
-                        <a href="@card.WatchUrl" target="_blank" rel="noopener">@card.Film.Title</a>
-                        @if (card.Film.Year is { } year)
+                        @* A long title wraps beside the score, which stays on the first line. *@
+                        <span class="title"><a href="@card.WatchUrl" target="_blank" rel="noopener">@card.Film.Title</a>@if (card.Film.Year is { } year)
                         {
                             @* The space inside: whitespace alone between the title and the year would be trimmed away. *@
                             <span class="year"> (@year)</span>
-                        }
+                        }</span>
                         @* The score is the pin (owner's review of #113): lit when pinned, tapped to pin or unpin. *@
                         <button type="button" class="score" aria-pressed="@(card.Pinned ? "true" : "false")"
                                 aria-label="@($"{(card.Pinned ? "Unpin" : "Pin")} {card.Film.Title}")"
@@ -109,7 +114,7 @@ else
                                     Href="@(card.Film.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
                             <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" Href="@card.LetterboxdUrl" />
                         </span>
-                        @* Shown by the card's teal edge; said for screen readers. *@
+                        @* Shown by the card's blue edge; said for screen readers. *@
                         @if (card.OnWatchlist)
                         {
                             <span class="on-watchlist visually-hidden">On your watchlist</span>
@@ -253,6 +258,16 @@ else
             d.DiscoverHideShorts = !filters.Shorts;
             d.DiscoverHideFeatures = !filters.Features;
         });
+    }
+
+    /// <summary>
+    /// The share of the films listed, out of those Letterboxd can be asked about, whose page has been read, rounded down so
+    /// 100 means every one; null with none to ask about.
+    /// </summary>
+    private int? Ranked()
+    {
+        var askable = _shown.Where(c => RatingQueue.CanAsk(c.Film)).ToList();
+        return askable.Count == 0 ? null : askable.Count(c => c.LetterboxdRead) * 100 / askable.Count;
     }
 
     private void ShowMore() => _showing += PageSize;

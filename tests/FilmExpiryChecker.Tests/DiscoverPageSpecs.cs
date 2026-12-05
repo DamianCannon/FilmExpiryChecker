@@ -578,6 +578,74 @@ public sealed class DiscoverPageSpecs : IDisposable
         Assert.Equal("watchlist leaving pinned plain", string.Join(" ", new[] { "tm1", "tm2", "tm3", "tm4" }.Select(Edge)));
     }
 
+    // ── The heading and the count (owner's review of #113) ─────────────────────
+
+    [Fact]
+    public void The_edge_key_shares_the_headings_line_and_there_is_no_explanation_under_it()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Discover", 1, false),
+            (page.Find(".discover-head h1").TextContent, page.FindAll(".discover-head .edge-key").Count, page.Markup.Contains("mean of the IMDb", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_long_title_wraps_in_its_own_column_with_the_score_beside_it()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var heading = Card(context.Render<DiscoverPage>(), "tm1").QuerySelector("h2")!;
+
+        Assert.Equal("span.title button.score", string.Join(" ", heading.Children.Select(c => $"{c.LocalName}.{c.ClassName}")));
+    }
+
+    private static CatalogueFilm Askable(string id, string title)
+    {
+        var film = Film(id, title);
+        film.TmdbId = id[2..];
+        return film;
+    }
+
+    [Fact]
+    public void The_count_says_what_share_of_the_films_letterboxd_can_be_asked_about_have_been_read_rounded_down()
+    {
+        // Read with a rating, and read with no page: both done. A failed read isn't. A film with no TMDb or IMDb ID can't be asked.
+        SaveCatalogue(Askable("tm1", "Rated"), Askable("tm2", "No page"), Askable("tm3", "Failed"), Film("tm4", "No IDs"));
+        new LetterboxdFactsStore(_data).Save(new()
+        {
+            ["tm1"] = new LetterboxdFacts(Now, "rated", 3.5),
+            ["tm2"] = new LetterboxdFacts(Now, NoPage: true),
+            ["tm3"] = new LetterboxdFacts(Now, Failed: true),
+        });
+
+        using var context = Context();
+
+        Assert.Equal("4 films (66% ranked)", context.Render<DiscoverPage>().Find(".discover-count").TextContent.Trim());
+    }
+
+    [Fact]
+    public void The_share_ranked_follows_the_filters_and_is_left_out_with_nothing_to_ask_about()
+    {
+        SaveCatalogue(Askable("tm1", "Rated"), Askable("tm2", "Unread"), Film("tm3", "No IDs", services: [9]));
+        new LetterboxdFactsStore(_data).Save(new() { ["tm1"] = new LetterboxdFacts(Now, "rated", 3.5) });
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Rated"), Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        string Count() => page.Find(".discover-count").TextContent.Trim();
+        var all = Count();
+        page.Find("#discover-pinned").Click();
+        var pinned = Count();
+        page.Find("#discover-pinned").Click();
+        page.Find("#discover-service").Change("9");
+
+        Assert.Equal(("3 films (50% ranked)", "1 film (100% ranked)", "1 film"), (all, pinned, Count()));
+    }
+
     [Fact]
     public void A_film_pinned_elsewhere_such_as_on_the_phone_moves_up_on_an_open_page()
     {

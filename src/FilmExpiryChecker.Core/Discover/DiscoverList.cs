@@ -28,6 +28,7 @@ public enum CardEdge { Plain, Watchlist, Pinned, Leaving }
 public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon, string? Url = null);
 
 /// <summary>One film on Discover: one card, however many of the owner's services it's on.</summary>
+/// <param name="LetterboxdRead">Its Letterboxd page has been read (or Letterboxd has none): its score is as good as it gets.</param>
 public sealed record DiscoverCard(
     CatalogueFilm Film,
     double? Score,
@@ -37,13 +38,14 @@ public sealed record DiscoverCard(
     IReadOnlyList<DiscoverService> Services,
     bool OnWatchlist,
     IReadOnlyList<string> Genres,
-    bool Pinned = false)
+    bool Pinned = false,
+    bool LetterboxdRead = false)
 {
     public bool LeavingSoon => Services.Any(s => s.LeavingSoon);
 
     /// <summary>
     /// The colour down the card's left edge, the same on the desktop and the phone: amber leaving soon, else red
-    /// pinned, else teal on the watchlist, else grey. Leaving comes first: a pin already shows on the score.
+    /// pinned, else blue on the watchlist, else grey. Leaving comes first: a pin already shows on the score.
     /// </summary>
     public CardEdge Edge => LeavingSoon ? CardEdge.Leaving : Pinned ? CardEdge.Pinned : OnWatchlist ? CardEdge.Watchlist : CardEdge.Plain;
 
@@ -127,7 +129,8 @@ public static class DiscoverList
                     f.Services.Distinct().Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
                     onWatchlist.Contains(f.Id),
                     f.Genres.Select(Genre.Name).ToList(),
-                    pinned?.Contains(f.Id) == true);
+                    pinned?.Contains(f.Id) == true,
+                    RatingQueue.IsAnswered(f, letterboxd, now));
             })
             .Where(c => notNow is null || !notNow.TryGetValue(c.Film.Id, out var until) || now >= until || c.LeavingSoon)
             // Pinned films first (#122), in score order among themselves.
