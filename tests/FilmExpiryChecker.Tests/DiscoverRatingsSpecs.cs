@@ -173,6 +173,65 @@ public sealed class DiscoverRatingsSpecs : IDisposable
         Assert.True(Known["tm1"].NoPage);
     }
 
+    private static HttpResponseMessage? NotFoundByTmdb(string url) =>
+        url.Contains("/tmdb/", StringComparison.Ordinal) ? FakeHttp.Html(Fixture.Read("letterboxd-tmdb-film-not-found.html")) : null;
+
+    [Fact]
+    public async Task A_film_letterboxd_cannot_find_by_tmdb_id_is_asked_for_by_imdb_id()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737", "tt33998607"));
+        var network = Letterboxd(NotFoundByTmdb);
+
+        await Batch(network);
+
+        Assert.Equal(new[] { TmdbUrl("1365737"), "https://letterboxd.com/imdb/tt33998607/" }, network.RequestedUrls);
+    }
+
+    [Fact]
+    public async Task A_film_found_by_imdb_id_after_its_tmdb_id_keeps_its_page_and_rating()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737", "tt33998607"));
+
+        await Batch(Letterboxd(NotFoundByTmdb));
+
+        var facts = Known["tm1"];
+        Assert.Equal("fight-club 4.27 False", $"{facts.Slug} {facts.Rating?.ToString(System.Globalization.CultureInfo.InvariantCulture)} {facts.NoPage}");
+    }
+
+    [Fact]
+    public async Task A_film_found_by_neither_id_is_no_page()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737", "tt33998607"));
+
+        await Batch(Letterboxd(url => NotFoundByTmdb(url) ?? FakeHttp.NotFound()));
+
+        Assert.True(Known["tm1"].NoPage);
+    }
+
+    [Fact]
+    public async Task A_film_marked_no_page_by_tmdb_id_alone_is_asked_again_by_imdb_id_at_once()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737", "tt33998607"));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm1"] = new LetterboxdFacts(Now, NoPage: true) });   // saved before the IMDb fallback
+        var network = Letterboxd(NotFoundByTmdb);
+
+        await Batch(network, at: Now.AddDays(1));
+
+        Assert.Equal("fight-club", Known["tm1"].Slug);
+    }
+
+    [Fact]
+    public async Task A_film_found_by_neither_id_waits_30_days_like_any_with_no_page()
+    {
+        SaveCatalogue(Film("tm1", 9.2, "1365737", "tt33998607"));
+        await Batch(Letterboxd(url => NotFoundByTmdb(url) ?? FakeHttp.NotFound()));
+        var network = Letterboxd();
+
+        await Batch(network, at: Now.AddDays(29));
+
+        Assert.Empty(network.RequestedUrls);
+    }
+
     [Fact]
     public async Task After_30_days_a_film_with_no_page_is_asked_again()
     {
