@@ -6,7 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FilmExpiryChecker.Tests;
 
-/// <summary>"Refresh now" from the launcher's notification-area menu, by a named Windows event (#114).</summary>
+/// <summary>
+/// "Refresh now" from the launcher's notification-area menu, by a named Windows event (#114). No test sleeps (#139):
+/// the event is auto-reset, so one set before the service waits stays set until it's taken, and each test waits for
+/// the refresh it asks for.
+/// </summary>
 public sealed class RefreshOnSignalSpecs
 {
     private readonly FakeRefreshStatus _refresh = new();
@@ -16,27 +20,23 @@ public sealed class RefreshOnSignalSpecs
         new(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { [RefreshOnSignal.Setting] = name }).Build(),
             _refresh, NullLogger<RefreshOnSignal>.Instance);
 
-    private async Task<int> RequestsAfterSignal(string? listening)
+    [Fact]
+    public async Task Setting_the_launchers_event_asks_for_a_refresh()
     {
-        var service = Service(listening);
+        var service = Service(_name);
         await service.StartAsync(CancellationToken.None);
         try
         {
             using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, _name);
-            await Task.Delay(100);   // the service is waiting on the same event by now
             signal.Set();
-            for (var waited = 0; _refresh.Requests == 0 && waited < 2000; waited += 20) await Task.Delay(20);
-            return _refresh.Requests;
+            await Awaits.For(_refresh.WhenRequests(1), "the refresh to be asked for");
         }
         finally
         {
             await service.StopAsync(CancellationToken.None);
         }
+        Assert.Equal(1, _refresh.Requests);
     }
-
-    [Fact]
-    public async Task Setting_the_launchers_event_asks_for_a_refresh() =>
-        Assert.Equal(1, await RequestsAfterSignal(_name));
 
     [Fact]
     public async Task Each_signal_asks_once()
@@ -46,16 +46,14 @@ public sealed class RefreshOnSignalSpecs
         try
         {
             using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, _name);
-            await Task.Delay(100);
             signal.Set();
-            for (var waited = 0; _refresh.Requests < 1 && waited < 2000; waited += 20) await Task.Delay(20);
+            await Awaits.For(_refresh.WhenRequests(1), "the first refresh");
             signal.Set();
-            for (var waited = 0; _refresh.Requests < 2 && waited < 2000; waited += 20) await Task.Delay(20);
-            await Task.Delay(100);
+            await Awaits.For(_refresh.WhenRequests(2), "the second refresh");
         }
         finally
         {
-            await service.StopAsync(CancellationToken.None);
+            await service.StopAsync(CancellationToken.None);   // waits for its thread to end: no more can be asked after
         }
         Assert.Equal(2, _refresh.Requests);
     }
@@ -66,10 +64,10 @@ public sealed class RefreshOnSignalSpecs
         var service = Service(null);
 
         await service.StartAsync(CancellationToken.None);
-        await Task.WhenAny(service.ExecuteTask!, Task.Delay(2000));   // it starts on another thread; one that listens never ends
 
-        Assert.True(service.ExecuteTask!.IsCompleted);
-        await service.StopAsync(new CancellationTokenSource(TimeSpan.FromSeconds(1)).Token);
+        // It starts on another thread; one that listens never ends, so this would time out.
+        await Awaits.For(service.ExecuteTask!, "the service to see there's nothing to listen for");
+        await service.StopAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -77,8 +75,11 @@ public sealed class RefreshOnSignalSpecs
     {
         var service = Service(_name);
         await service.StartAsync(CancellationToken.None);
-
-        await Task.Delay(100);   // waiting on the event by now
+        using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, _name))
+        {
+            signal.Set();
+            await Awaits.For(_refresh.WhenRequests(1), "the service to be listening");   // it is: it answered
+        }
 
         using var giveUp = new CancellationTokenSource(TimeSpan.FromSeconds(5));   // a stop that isn't heard fails, not hangs
         await service.StopAsync(giveUp.Token);

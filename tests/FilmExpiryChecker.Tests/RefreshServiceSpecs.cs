@@ -201,7 +201,8 @@ public sealed class RefreshServiceSpecs : IDisposable
         var clock = Stopwatch.StartNew();
         await app.DisposeAsync();
 
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"took {clock.Elapsed}");
+        // Well under the app's 30 s ShutdownTimeout (#139): a refresh that ignored the stop would run that clock out.
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
         var cache = new JustWatchCache(new DataFolder(_data.Path).JustWatchCacheFile, 7);
         Assert.True(cache.TryGet("154091", out _) && cache.TryGet("1284043", out _), "the two films checked were not kept");
         Assert.Empty(new RunStore(new DataFolder(_data.Path)).List());
