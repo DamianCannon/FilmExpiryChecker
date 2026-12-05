@@ -134,7 +134,7 @@ public static class PhoneSite
         }
         catch (AntiforgeryValidationException)
         {
-            await PlainAsync(context, StatusCodes.Status400BadRequest, "That form has expired. Go back and reload the page.");
+            await PlainAsync(context, StatusCodes.Status400BadRequest, "That form has expired. Open Discover again and try once more.");
             return;
         }
 
@@ -144,7 +144,10 @@ public static class PhoneSite
         var actions = services.GetRequiredService<DiscoverActions>();
         var source = services.GetRequiredService<DiscoverSource>();
         var current = services.GetRequiredService<CurrentSettings>();
-        CatalogueFilm? Film() => source.Load().Cards.FirstOrDefault(c => c.Film.Id == id)?.Film;
+        // Read once for the post (#138): only a card's buttons need the cards.
+        DiscoverView? view = null;
+        DiscoverView View() => view ??= source.Load();
+        CatalogueFilm? Film() => View().Cards.FirstOrDefault(c => c.Film.Id == id)?.Film;
         string? undo = null;
 
         switch (action)
@@ -154,7 +157,7 @@ public static class PhoneSite
             case "never" or "not-now" when Film() is { } film:
                 // Back to the card that takes its place, with Undo for the one hidden.
                 var hidden = id;
-                id = NextCard(source.Load(), current, id) ?? "";
+                id = NextCard(View(), current, id) ?? "";
                 if (action == "never") actions.Never(film);
                 else actions.NotNow(film);
                 undo = $"undo={action}&film={Uri.EscapeDataString(hidden)}";
@@ -162,13 +165,13 @@ public static class PhoneSite
             case "bring-back" when id.Length > 0: actions.BringBack(id); break;
             case "bring-back-now" when id.Length > 0: actions.BringBackNow(id); break;
             case "toggle":
-                var listed = source.Load().Services;
+                var listed = source.Services();
                 current.Remember(d => DiscoverChoices.Remember(d,
                     DiscoverChoices.Toggle(DiscoverChoices.From(d, listed), form["which"].ToString())));
                 id = "";
                 break;
             case "filters":
-                var known = source.Load().Services;
+                var known = source.Services();
                 current.Remember(d =>
                 {
                     var was = DiscoverChoices.From(d, known);
@@ -236,10 +239,34 @@ public static class PhoneSite
         await context.Response.SendFileAsync(file);
     }
 
+    /// <summary>
+    /// A short page saying what went wrong, with a way back to Discover (#138): added to the Home Screen, the phone page
+    /// has no back button, so plain text was a dead end. Still no script; the same strict headers.
+    /// </summary>
     private static async Task PlainAsync(HttpContext context, int status, string message)
     {
         context.Response.StatusCode = status;
-        context.Response.ContentType = "text/plain; charset=utf-8";
-        await context.Response.WriteAsync(message);
+        context.Response.ContentType = "text/html; charset=utf-8";
+        context.Response.Headers.CacheControl = "no-store";
+        var said = System.Net.WebUtility.HtmlEncode(message);
+        await context.Response.WriteAsync($$"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>Film Expiry Checker — Discover</title>
+            <style>{{Palette.RootRule()}}
+            body { margin: 0; padding: 1.5rem 1rem; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--panel); }
+            a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; margin-top: 0.5rem; border-radius: 8px;
+                background: var(--teal); color: var(--paper); font-weight: 700; text-decoration: none; }
+            </style>
+            </head>
+            <body>
+            <p class="message">{{said}}</p>
+            <a class="back" href="{{Page}}">Back to Discover</a>
+            </body>
+            </html>
+            """);
     }
 }

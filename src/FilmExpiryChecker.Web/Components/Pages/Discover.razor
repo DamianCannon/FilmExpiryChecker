@@ -72,6 +72,11 @@ else
             }</span>
     </div>
 
+    @* After Never or Not now, one click takes it back (#138), as on the phone. *@
+    @if (_undo is { } undo)
+    {
+        <p class="undo" role="status"><span>@undo.Label: <b>@undo.Title</b></span><button type="button" class="undo-button" @onclick="UndoHide">Undo</button></p>
+    }
     @if (_shown.Count == 0)
     {
         <p class="discover-none">@(_pinnedOnly && !_view.Cards.Any(c => c.Pinned)
@@ -144,7 +149,8 @@ else
                     }
                     @if (card.Film.Synopsis is { Length: > 0 } synopsis)
                     {
-                        <p class="synopsis">@synopsis</p>
+                        @* Cut to four lines; a click opens the rest (#138), as on the phone. *@
+                        <details class="synopsis"><summary>@synopsis</summary><p>@synopsis</p></details>
                     }
                     <p class="card-actions">
                         @* Not now, then Never, as on the phone (#135). *@
@@ -273,38 +279,54 @@ else
 
     private void ShowMore() => _showing += PageSize;
 
+    /// <summary>The film just hidden, to offer Undo for (#138), as the phone does. Gone when another is hidden.</summary>
+    private sealed record Hidden(string Label, string Id, string Title, bool ForGood);
+
+    private Hidden? _undo;
+
+    private static string Titled(CatalogueFilm film) => film.Year is { } y ? $"{film.Title} ({y})" : film.Title;
+
+    // Each change is announced (Actions.Changed), and OnChanged reloads the page: so the buttons don't reload as well (#138).
+
     /// <summary>Hides the film for good: Skip until #121, and still kept in the Skipped list.</summary>
     private void Never(CatalogueFilm film)
     {
+        _undo = new Hidden(DiscoverChoices.Never, film.Id, Titled(film), ForGood: true);
         Actions.Never(film);
-        Reload();
     }
 
     /// <summary>Hides the film for a week (#121). Hiding a pinned film unpins it too (#122).</summary>
     private void NotNow(CatalogueFilm film)
     {
+        _undo = new Hidden(DiscoverChoices.NotNow, film.Id, Titled(film), ForGood: false);
         Actions.NotNow(film);
-        Reload();
+    }
+
+    /// <summary>Brings back the film just hidden.</summary>
+    private void UndoHide()
+    {
+        if (_undo is not { } undo) return;
+        _undo = null;
+        if (undo.ForGood) Actions.BringBack(undo.Id);
+        else Actions.BringBackNow(undo.Id);
     }
 
     private void TogglePin(DiscoverCard card)
     {
         if (card.Pinned) Actions.Unpin(card.Film.Id);
         else Actions.Pin(card.Film);
-        Reload();
     }
-
 
     private void BringBack(string id)
     {
+        if (_undo?.Id == id) _undo = null;
         Actions.BringBack(id);
-        Reload();
     }
 
     private void BringBackNow(string id)
     {
+        if (_undo?.Id == id) _undo = null;
         Actions.BringBackNow(id);
-        Reload();
     }
 
     /// <summary>"Thu 10 Dec": the day a film put off comes back, in the PC's time zone.</summary>

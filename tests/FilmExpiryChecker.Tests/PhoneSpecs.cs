@@ -460,6 +460,35 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
+    public async Task Each_error_is_a_page_with_a_way_back_to_discover_and_the_same_status_and_headers()
+    {
+        using var app = App();
+
+        var answers = new[]
+        {
+            await Send(app, "GET", "/no-such-page"),
+            await Post(app, "pin", film: "tm1", withToken: false),
+        };
+
+        Assert.All(answers, a =>
+        {
+            var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(a.Body);
+            Assert.Equal(("/phone", true), (page.QuerySelector("a.back")?.GetAttribute("href"), a.Headers.ContentSecurityPolicy.ToString().StartsWith("default-src 'none'", StringComparison.Ordinal)));
+        });
+        Assert.Equal((404, 400), (answers[0].Status, answers[1].Status));
+    }
+
+    [Fact]
+    public async Task The_letterboxd_links_name_starts_with_what_it_shows()
+    {
+        using var app = App();
+
+        var link = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1 .rating-letterboxd")!;
+
+        Assert.StartsWith(link.TextContent.Trim(), link.GetAttribute("aria-label"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_score_buttons_name_starts_with_the_score_it_shows()
     {
         using var app = App();

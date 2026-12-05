@@ -206,6 +206,4 @@ public sealed class RefreshService : BackgroundService, IRefreshStatus
         _requested.Dispose();
         base.Dispose();
     }
-
-    /// <summary>Passes progress on synchronously, so it arrives in order.</summary>
 }
