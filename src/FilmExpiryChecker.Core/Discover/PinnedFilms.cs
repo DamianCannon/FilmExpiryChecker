@@ -14,17 +14,14 @@ public sealed class PinnedFilmStore(DataFolder data, ILogger? log = null)
 
     public IReadOnlySet<string> Ids() => All().Select(f => f.Id).ToHashSet();
 
-    public void Pin(CatalogueFilm film, DateTimeOffset now)
-    {
-        var all = All();
-        if (all.Any(f => f.Id == film.Id)) return;
-        all.Add(new PinnedFilm(film.Id, film.Title, film.Year, now));
-        JsonFile.Save(data.PinnedFilmsFile, all);
-    }
+    public void Pin(CatalogueFilm film, DateTimeOffset now) =>
+        JsonFile.Change(data.PinnedFilmsFile, () => new List<PinnedFilm>(), all =>
+        {
+            if (all.Any(f => f.Id == film.Id)) return false;
+            all.Add(new PinnedFilm(film.Id, film.Title, film.Year, now));
+            return true;
+        }, log);
 
-    public void Unpin(string id)
-    {
-        var all = All();
-        if (all.RemoveAll(f => f.Id == id) > 0) JsonFile.Save(data.PinnedFilmsFile, all);
-    }
+    public void Unpin(string id) =>
+        JsonFile.Change(data.PinnedFilmsFile, () => new List<PinnedFilm>(), all => all.RemoveAll(f => f.Id == id) > 0, log);
 }

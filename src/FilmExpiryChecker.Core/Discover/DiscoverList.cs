@@ -22,9 +22,13 @@ public static class DiscoverScore
 /// <summary>A service a Discover film is on, and when it leaves it, if JustWatch says.</summary>
 /// <param name="LeavingSoon">It leaves within the "leaving soon" days, as on Results.</param>
 /// <param name="Url">The film's page on the service, if JustWatch gives one (#124).</param>
+/// <summary>What a Discover card's left edge says about the film. Its name, lower-cased, is the card's CSS modifier.</summary>
+public enum CardEdge { Plain, Watchlist, Pinned, Leaving }
+
 public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon, string? Url = null);
 
 /// <summary>One film on Discover: one card, however many of the owner's services it's on.</summary>
+/// <param name="LetterboxdRead">Its Letterboxd page has been read (or Letterboxd has none): its score is as good as it gets.</param>
 public sealed record DiscoverCard(
     CatalogueFilm Film,
     double? Score,
@@ -34,9 +38,16 @@ public sealed record DiscoverCard(
     IReadOnlyList<DiscoverService> Services,
     bool OnWatchlist,
     IReadOnlyList<string> Genres,
-    bool Pinned = false)
+    bool Pinned = false,
+    bool LetterboxdRead = false)
 {
     public bool LeavingSoon => Services.Any(s => s.LeavingSoon);
+
+    /// <summary>
+    /// The colour down the card's left edge, the same on the desktop and the phone: amber leaving soon, else red
+    /// pinned, else blue on the watchlist, else grey. Leaving comes first: a pin already shows on the score.
+    /// </summary>
+    public CardEdge Edge => LeavingSoon ? CardEdge.Leaving : Pinned ? CardEdge.Pinned : OnWatchlist ? CardEdge.Watchlist : CardEdge.Plain;
 
     /// <summary>The trailer's page on YouTube, if the film has one.</summary>
     public string? TrailerUrl => TrailerId is null ? null : $"https://www.youtube.com/watch?v={TrailerId}";
@@ -118,7 +129,8 @@ public static class DiscoverList
                     f.Services.Distinct().Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
                     onWatchlist.Contains(f.Id),
                     f.Genres.Select(Genre.Name).ToList(),
-                    pinned?.Contains(f.Id) == true);
+                    pinned?.Contains(f.Id) == true,
+                    RatingQueue.IsAnswered(f, letterboxd, now));
             })
             .Where(c => notNow is null || !notNow.TryGetValue(c.Film.Id, out var until) || now >= until || c.LeavingSoon)
             // Pinned films first (#122), in score order among themselves.
@@ -148,6 +160,9 @@ public static class DiscoverList
             .Where(c => !filters.PinnedOnly || c.Pinned)
             .Where(c => filters.KeepsLength(c.Film.Runtime))
             .ToList();
+
+    /// <summary>"1h 52m", "45m": a running time as a card says it.</summary>
+    public static string Length(int minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m";
 
     /// <summary>"Netflix · leaves 10 Dec": a service as a card says it.</summary>
     public static string Say(DiscoverService service) =>

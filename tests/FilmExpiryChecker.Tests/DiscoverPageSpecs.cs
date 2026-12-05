@@ -75,6 +75,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         context.Services.AddSingleton(latest);
         context.Services.AddSingleton<TimeProvider>(clock);
         context.Services.AddSingleton(new DiscoverSource(_data, latest, _current, clock, NullLogger<DiscoverSource>.Instance));
+        context.Services.AddSingleton(new DiscoverActions(_data, clock, NullLogger<DiscoverActions>.Instance));
         context.Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", isInteractive: true));
         return context;
     }
@@ -111,7 +112,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var page = context.Render<DiscoverPage>();
 
-        Assert.Equal(("Unrated Rated", "7.5"), (string.Join(" ", Titles(page)), Card(page, "tm1").QuerySelector(".score")!.TextContent));
+        Assert.Equal(("Unrated Rated", "7.5"), (string.Join(" ", Titles(page)), Card(page, "tm1").QuerySelector(".score-value")!.TextContent));
     }
 
     [Fact]
@@ -532,19 +533,129 @@ public sealed class DiscoverPageSpecs : IDisposable
         using (var first = Context())
         {
             var page = first.Render<DiscoverPage>();
-            Card(page, "tm2").QuerySelector("button.pin")!.Click();
+            Card(page, "tm2").QuerySelector("button.score")!.Click();
             Assert.Equal("Fair Best", string.Join(" ", Titles(page)));
         }
 
         using var afterRestart = Context();
         var again = afterRestart.Render<DiscoverPage>();
-        var pinned = Card(again, "tm2");
-        var marked = (string.Join(" ", Titles(again)), pinned.QuerySelector(".pinned")?.TextContent, pinned.QuerySelector("button.pin")!.TextContent,
-            Card(again, "tm1").QuerySelector(".pinned") is null);
+        var pinned = Card(again, "tm2").QuerySelector("button.score")!;
+        var marked = (string.Join(" ", Titles(again)), pinned.GetAttribute("aria-pressed"), pinned.GetAttribute("aria-label"),
+            Card(again, "tm1").QuerySelector("button.score")!.GetAttribute("aria-pressed"));
 
-        pinned.QuerySelector("button.pin")!.Click();
+        pinned.Click();
 
-        Assert.Equal((("Fair Best", "📌 Pinned", "Unpin", true), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+        Assert.Equal((("Fair Best", "true", "Unpin Fair", "false"), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+    }
+
+    [Fact]
+    public void There_is_no_pin_button_or_pinned_badge_besides_the_score()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Heat"), Now);
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm1");
+
+        Assert.Equal(("Never Not Now", 0),
+            (string.Join(" ", card.QuerySelectorAll(".card-actions button").Select(b => b.TextContent)), card.QuerySelectorAll(".pinned, .badge").Length));
+    }
+
+    [Fact]
+    public void Each_cards_edge_says_leaving_else_pinned_else_watchlist_else_nothing()
+    {
+        SaveRun(("Heat", "tm1"), ("Ronin", "tm2"));
+        var leaving = Film("tm2", "Ronin");
+        leaving.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);   // 9 days from Now, within 14
+        SaveCatalogue(Film("tm1", "Heat"), leaving, Film("tm3", "Pinned"), Film("tm4", "Plain"));
+        new PinnedFilmStore(_data).Pin(Film("tm2", "Ronin"), Now);
+        new PinnedFilmStore(_data).Pin(Film("tm3", "Pinned"), Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        string Edge(string id) => Card(page, id).ClassList.Single(c => c.StartsWith("film-card--", StringComparison.Ordinal))["film-card--".Length..];
+
+        Assert.Equal("watchlist leaving pinned plain", string.Join(" ", new[] { "tm1", "tm2", "tm3", "tm4" }.Select(Edge)));
+    }
+
+    // ── The heading and the count (owner's review of #113) ─────────────────────
+
+    [Fact]
+    public void The_edge_key_shares_the_headings_line_and_there_is_no_explanation_under_it()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Discover", 1, false),
+            (page.Find(".discover-head h1").TextContent, page.FindAll(".discover-head .edge-key").Count, page.Markup.Contains("mean of the IMDb", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_long_title_wraps_in_its_own_column_with_the_score_beside_it()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var heading = Card(context.Render<DiscoverPage>(), "tm1").QuerySelector("h2")!;
+
+        Assert.Equal("span.title button.score", string.Join(" ", heading.Children.Select(c => $"{c.LocalName}.{c.ClassName}")));
+    }
+
+    private static CatalogueFilm Askable(string id, string title)
+    {
+        var film = Film(id, title);
+        film.TmdbId = id[2..];
+        return film;
+    }
+
+    [Fact]
+    public void The_count_says_what_share_of_the_films_letterboxd_can_be_asked_about_have_been_read_rounded_down()
+    {
+        // Read with a rating, and read with no page: both done. A failed read isn't. A film with no TMDb or IMDb ID can't be asked.
+        SaveCatalogue(Askable("tm1", "Rated"), Askable("tm2", "No page"), Askable("tm3", "Failed"), Film("tm4", "No IDs"));
+        new LetterboxdFactsStore(_data).Save(new()
+        {
+            ["tm1"] = new LetterboxdFacts(Now, "rated", 3.5),
+            ["tm2"] = new LetterboxdFacts(Now, NoPage: true),
+            ["tm3"] = new LetterboxdFacts(Now, Failed: true),
+        });
+
+        using var context = Context();
+
+        Assert.Equal("4 films (66% ranked)", context.Render<DiscoverPage>().Find(".discover-count").TextContent.Trim());
+    }
+
+    [Fact]
+    public void The_share_ranked_follows_the_filters_and_is_left_out_with_nothing_to_ask_about()
+    {
+        SaveCatalogue(Askable("tm1", "Rated"), Askable("tm2", "Unread"), Film("tm3", "No IDs", services: [9]));
+        new LetterboxdFactsStore(_data).Save(new() { ["tm1"] = new LetterboxdFacts(Now, "rated", 3.5) });
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Rated"), Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        string Count() => page.Find(".discover-count").TextContent.Trim();
+        var all = Count();
+        page.Find("#discover-pinned").Click();
+        var pinned = Count();
+        page.Find("#discover-pinned").Click();
+        page.Find("#discover-service").Change("9");
+
+        Assert.Equal(("3 films (50% ranked)", "1 film (100% ranked)", "1 film"), (all, pinned, Count()));
+    }
+
+    [Fact]
+    public void A_film_pinned_elsewhere_such_as_on_the_phone_moves_up_on_an_open_page()
+    {
+        SaveCatalogue(Film("tm1", "Best", imdb: 9.0), Film("tm2", "Fair", imdb: 6.0));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        context.Services.GetRequiredService<DiscoverActions>().Pin(Film("tm2", "Fair"));
+
+        page.WaitForAssertion(() => Assert.Equal("Fair Best", string.Join(" ", Titles(page))));
     }
 
     [Fact]

@@ -11,6 +11,19 @@ public class AppSettings
     public DisplaySettings Display { get; set; } = new();
     public DiscoverSettings Discover { get; set; } = new();
     public BackgroundSettings Background { get; set; } = new();
+    public PhoneSettings Phone { get; set; } = new();
+}
+
+/// <summary>
+/// Discover on a phone on the home Wi-Fi (#113). Read as the app starts: a change takes effect the next time it starts.
+/// </summary>
+public class PhoneSettings
+{
+    /// <summary>The app also listens on the home network, on <see cref="Port"/>, for the phone pages only.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>The home-network port; the Windows firewall rule allows 5081 on private networks.</summary>
+    public int Port { get; set; } = 5081;
 }
 
 /// <summary>

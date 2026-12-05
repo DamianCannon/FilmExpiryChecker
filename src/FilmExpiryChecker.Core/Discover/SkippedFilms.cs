@@ -15,18 +15,15 @@ public sealed class SkippedFilmStore(DataFolder data, ILogger? log = null)
     public IReadOnlySet<string> Ids() => All().Select(f => f.Id).ToHashSet();
 
     /// <summary>Hides the film for good.</summary>
-    public void Skip(CatalogueFilm film, DateTimeOffset now)
-    {
-        var all = All();
-        if (all.Any(f => f.Id == film.Id)) return;
-        all.Add(new SkippedFilm(film.Id, film.Title, film.Year, now));
-        JsonFile.Save(data.SkippedFilmsFile, all);
-    }
+    public void Skip(CatalogueFilm film, DateTimeOffset now) =>
+        JsonFile.Change(data.SkippedFilmsFile, () => new List<SkippedFilm>(), all =>
+        {
+            if (all.Any(f => f.Id == film.Id)) return false;
+            all.Add(new SkippedFilm(film.Id, film.Title, film.Year, now));
+            return true;
+        }, log);
 
     /// <summary>Brings a skipped film back.</summary>
-    public void BringBack(string id)
-    {
-        var all = All();
-        if (all.RemoveAll(f => f.Id == id) > 0) JsonFile.Save(data.SkippedFilmsFile, all);
-    }
+    public void BringBack(string id) =>
+        JsonFile.Change(data.SkippedFilmsFile, () => new List<SkippedFilm>(), all => all.RemoveAll(f => f.Id == id) > 0, log);
 }

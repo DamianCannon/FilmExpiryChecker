@@ -296,6 +296,21 @@ public sealed class SettingsPageSpecs : IDisposable
         page.WaitForAssertion(() => Assert.Equal((true, true), (Saved.Background.KeepRunning, Saved.Background.StartAtSignIn)));
     }
 
+    // ── The phone (#113) ────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Showing_discover_on_phones_is_off_until_ticked_and_then_saved()
+    {
+        WithUser();
+        var page = Open();
+        var before = page.Find("#phone-enabled").HasAttribute("checked");
+
+        page.Find("#phone-enabled").Change(true);
+        SaveOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal((false, true, 5081), (before, Saved.Phone.Enabled, Saved.Phone.Port)));
+    }
+
     [Fact]
     public void Start_at_sign_in_can_only_be_ticked_when_the_app_keeps_running()
     {
