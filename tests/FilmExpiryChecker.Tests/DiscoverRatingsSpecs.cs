@@ -103,6 +103,120 @@ public sealed class DiscoverRatingsSpecs : IDisposable
         Assert.Equal("imdb-only", RatingQueue.Next(films, new Dictionary<string, LetterboxdFacts>(), Now, 25).Single().Id);
     }
 
+    // ── Reading a page again once it's old (#132) ──────────────────────────────
+
+    private static CatalogueFilm Released(string id, int year, double score = 8.0)
+    {
+        var film = Film(id, score, id[2..]);
+        film.Year = year;
+        return film;
+    }
+
+    /// <summary>A page read <paramref name="daysAgo"/> days before now.</summary>
+    private static LetterboxdFacts ReadDaysAgo(int daysAgo, string slug = "old-slug", double rating = 3.0) =>
+        new(Now.AddDays(-daysAgo), slug, rating, 1_000, "1");
+
+    private static string Queued(IEnumerable<CatalogueFilm> films, Dictionary<string, LetterboxdFacts> known, int size = 25) =>
+        string.Join(" ", RatingQueue.Next(films, known, Now, size).Select(f => f.Id));
+
+    [Fact]
+    public void A_film_from_last_year_is_read_again_after_30_days_not_before()
+    {
+        var films = new[] { Released("tm1", 2025), Released("tm2", 2025) };
+
+        Assert.Equal("tm1", Queued(films, new() { ["tm1"] = ReadDaysAgo(31), ["tm2"] = ReadDaysAgo(29) }));
+    }
+
+    [Fact]
+    public void An_older_film_is_read_again_after_180_days_not_before()
+    {
+        var films = new[] { Released("tm1", 2010), Released("tm2", 2010), Released("tm3", 2024) };
+
+        // 2024 is older than last year: 31 days isn't enough for it.
+        Assert.Equal("tm1", Queued(films, new() { ["tm1"] = ReadDaysAgo(181), ["tm2"] = ReadDaysAgo(179), ["tm3"] = ReadDaysAgo(31) }));
+    }
+
+    [Fact]
+    public void Unread_films_come_first_and_room_left_goes_to_the_stalest()
+    {
+        var films = new[]
+        {
+            Released("tm1", 2000, 6.0), Released("tm2", 2000, 7.0), Released("tm3", 2000, 8.0),
+            Released("tm4", 2000, 9.0), Released("tm5", 2000, 9.1), Released("tm6", 2000, 9.2),
+        };
+        var known = new Dictionary<string, LetterboxdFacts> { ["tm4"] = ReadDaysAgo(300), ["tm5"] = ReadDaysAgo(400), ["tm6"] = ReadDaysAgo(200) };
+
+        Assert.Equal("tm3 tm2 tm1 tm5", Queued(films, known, size: 4));
+    }
+
+    [Fact]
+    public async Task Reading_a_page_again_updates_its_rating_link_and_trailer()
+    {
+        SaveCatalogue(Released("tm550", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200) });
+
+        await Batch(Letterboxd());
+
+        var facts = Known["tm550"];
+        Assert.Equal("fight-club 4.27 dfeUzm6KF4g", $"{facts.Slug} {facts.Rating?.ToString(System.Globalization.CultureInfo.InvariantCulture)} {facts.TrailerId}");
+    }
+
+    [Fact]
+    public async Task A_failed_read_again_keeps_the_old_rating_and_is_asked_again_the_next_day_not_before()
+    {
+        SaveCatalogue(Released("tm550", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200) });
+        await Batch(Letterboxd(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)));
+        var rating = Known["tm550"].Rating;
+        var soon = Letterboxd();
+        await Batch(soon, at: Now.AddHours(23));
+        var nextDay = Letterboxd();
+        await Batch(nextDay, at: Now.AddDays(1));
+
+        Assert.Equal((3.0, 0, 1), (rating, soon.RequestedUrls.Count, nextDay.RequestedUrls.Count));
+    }
+
+    [Fact]
+    public async Task A_read_again_finding_no_page_keeps_the_old_rating_and_waits_its_full_age_again()
+    {
+        SaveCatalogue(Released("tm550", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200) });
+        await Batch(Letterboxd(_ => FakeHttp.NotFound()));
+        var facts = Known["tm550"];
+        var before = Letterboxd();
+        await Batch(before, at: Now.AddDays(179));
+        var after = Letterboxd();
+        await Batch(after, at: Now.AddDays(180));
+
+        Assert.Equal(("old-slug", 3.0, false, 0, 1), (facts.Slug, facts.Rating, facts.NoPage, before.RequestedUrls.Count, after.RequestedUrls.Count));
+    }
+
+    [Fact]
+    public async Task Progress_counts_a_stale_film_as_done_and_reading_it_again_doesnt_count_it_twice()
+    {
+        SaveCatalogue(Released("tm550", 2000), Released("tm2", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200) });
+        var progress = new RecordedProgress<RunProgress>();
+
+        await Batch(Letterboxd(), progress: progress);
+
+        // tm2 unread, read first (1 of 2 → 2 of 2); then tm550 read again: still 2 of 2.
+        Assert.Equal("1/2 2/2 2/2", string.Join(" ", progress.Reports.Select(p => $"{p.Done}/{p.Total}")));
+    }
+
+    [Fact]
+    public async Task With_every_film_read_once_a_refresh_or_scheduled_batch_still_reads_a_stale_one()
+    {
+        SaveCatalogue(Released("tm550", 2000), Released("tm2", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200), ["tm2"] = ReadDaysAgo(10, "fresh") });
+        var network = Letterboxd();
+
+        // The way the app's hourly batch and the command line's refresh both read Discover's ratings.
+        var batch = await new CheckRunner(new HttpClient(network), Data, time: new FixedClock(Now, instantWaits: true)).ReadDiscoverRatingsAsync(Settings());
+
+        Assert.Equal((TmdbUrl("550"), 1, 2, "fight-club"), (string.Join(" ", network.RequestedUrls), batch!.Read, batch.Done, Known["tm550"].Slug));
+    }
+
     // ── A batch ────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -140,7 +254,7 @@ public sealed class DiscoverRatingsSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_film_already_read_is_not_asked_again()
+    public async Task A_film_already_read_is_not_asked_again_within_its_age()
     {
         SaveCatalogue(Film("tm1", 8.8, "550"));
         await Batch(Letterboxd());
