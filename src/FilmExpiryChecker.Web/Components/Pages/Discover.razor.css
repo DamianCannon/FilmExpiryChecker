@@ -50,9 +50,10 @@
 /* The left edge says the most pressing thing about the film (owner's review of #113), as on the phone: leaving one of
    your services within the "leaving soon" days, else pinned, else on your watchlist. */
 .edge { display: inline-block; width: 0; height: 0.9em; border-left: 4px solid; vertical-align: -0.1em; margin: 0 0.3rem 0 0.75rem; }
-.film-card--leaving, .edge--leaving { border-left-color: var(--amber); }
-.film-card--pinned, .edge--pinned { border-left-color: var(--accent); }
-.film-card--watchlist, .edge--watchlist { border-left-color: var(--teal); }
+/* The whole thin border takes the colour too (owner's review), so the card stands out. Watchlist is a clear blue, apart from the grey. */
+.film-card--leaving, .edge--leaving { border-color: var(--amber); }
+.film-card--pinned, .edge--pinned { border-color: var(--accent); }
+.film-card--watchlist, .edge--watchlist { border-color: #2563eb; }
 .edge-key { margin-top: -0.5rem; }
 .edge:first-child { margin-left: 0; }
 

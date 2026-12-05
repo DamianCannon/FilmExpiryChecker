@@ -24,7 +24,7 @@
         /* The desktop's palette (app.css). */
         :root { --ink: #1a1a2e; --text: #222; --muted: #555; --line: #dee2e6; --panel: #f3f5f6; --paper: #fff; --grey: #adb5bd;
                 --teal: #238276; --teal-light: #eef6f5; --teal-dark: #1d6b62; --amber: #f4a261; --amber-light: #fff4e0; --amber-dark: #7a4a00;
-                --red: #d62839; --red-dark: #8a1c26; }
+                --red: #d62839; --red-dark: #8a1c26; --blue: #2563eb; }
         * { box-sizing: border-box; }
         body { margin: 0; font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--panel);
                padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
@@ -67,9 +67,10 @@
         /* The left edge says the most pressing thing: leaving soon, else pinned, else on the watchlist. */
         .card { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--grey); border-radius: 8px;
                 margin-bottom: 0.6rem; overflow: hidden; scroll-margin-top: 4.5rem; }
-        .card--leaving { border-left-color: var(--amber); }
-        .card--pinned { border-left-color: var(--red); }
-        .card--watchlist { border-left-color: var(--teal); }
+        /* The whole thin border takes the colour too, so the card stands out. */
+        .card--leaving { border-color: var(--amber); }
+        .card--pinned { border-color: var(--red); }
+        .card--watchlist { border-color: var(--blue); }
         /* A last row takes what the poster's height leaves, so the lines beside it stay together. */
         .top { display: grid; grid-template-columns: 68px 1fr auto; grid-template-rows: auto auto auto 1fr; gap: 0 0.6rem; padding: 0.55rem 0.55rem 0.4rem; }
         .poster { grid-row: 1 / span 4; width: 68px; height: 102px; border-radius: 4px; object-fit: cover; background: var(--panel); display: block; }
