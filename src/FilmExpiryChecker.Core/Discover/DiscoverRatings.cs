@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FilmExpiryChecker.Letterboxd;
 using FilmExpiryChecker.Running;
 using FilmExpiryChecker.Storage;
@@ -27,9 +28,11 @@ public sealed record LetterboxdFacts(
     DateTimeOffset? CheckedAt = null, DateTimeOffset? FailedAt = null)
 {
     /// <summary>A page was read: the facts have a rating (or too few ratings for one), a link and maybe a trailer.</summary>
+    [JsonIgnore]
     public bool HasPage => Slug is not null && !NoPage && !Failed;
 
     /// <summary>When Letterboxd last answered about the film.</summary>
+    [JsonIgnore]
     public DateTimeOffset LastChecked => CheckedAt is { } at && at > ReadAt ? at : ReadAt;
 }
 

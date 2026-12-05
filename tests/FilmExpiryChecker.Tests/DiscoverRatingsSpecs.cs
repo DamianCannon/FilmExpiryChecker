@@ -204,6 +204,19 @@ public sealed class DiscoverRatingsSpecs : IDisposable
         Assert.Equal("1/2 2/2 2/2", string.Join(" ", progress.Reports.Select(p => $"{p.Done}/{p.Total}")));
     }
 
+    [Fact]
+    public async Task With_every_film_read_once_a_refresh_or_scheduled_batch_still_reads_a_stale_one()
+    {
+        SaveCatalogue(Released("tm550", 2000), Released("tm2", 2000));
+        new LetterboxdFactsStore(Data).Save(new() { ["tm550"] = ReadDaysAgo(200), ["tm2"] = ReadDaysAgo(10, "fresh") });
+        var network = Letterboxd();
+
+        // The way the app's hourly batch and the command line's refresh both read Discover's ratings.
+        var batch = await new CheckRunner(new HttpClient(network), Data, time: new FixedClock(Now, instantWaits: true)).ReadDiscoverRatingsAsync(Settings());
+
+        Assert.Equal((TmdbUrl("550"), 1, 2, "fight-club"), (string.Join(" ", network.RequestedUrls), batch!.Read, batch.Done, Known["tm550"].Slug));
+    }
+
     // ── A batch ────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -241,7 +254,7 @@ public sealed class DiscoverRatingsSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_film_already_read_is_not_asked_again()
+    public async Task A_film_already_read_is_not_asked_again_within_its_age()
     {
         SaveCatalogue(Film("tm1", 8.8, "550"));
         await Batch(Letterboxd());
