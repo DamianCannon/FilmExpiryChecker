@@ -90,7 +90,7 @@
 
 #components-reconnect-modal button {
     border: 0;
-    background-color: var(--blue);
+    background-color: var(--teal);
     color: var(--paper);
     padding: 4px 24px;
     border-radius: 4px;
@@ -101,7 +101,7 @@
     }
 
     #components-reconnect-modal button:active {
-        background-color: var(--blue);
+        background-color: var(--teal);
     }
 
 .components-rejoining-animation {
@@ -112,7 +112,7 @@
 
     .components-rejoining-animation div {
         position: absolute;
-        border: 3px solid #0087ff;
+        border: 3px solid var(--teal);
         opacity: 1;
         border-radius: 50%;
         animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;

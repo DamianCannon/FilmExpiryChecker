@@ -248,7 +248,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var page = context.Render<DiscoverPage>();
 
-        Assert.Equal(("On your watchlist", true),
+        Assert.Equal(("★ Watchlist", true),
             (Card(page, "tm22747").QuerySelector(".on-watchlist")?.TextContent, Card(page, "tm1").QuerySelector(".on-watchlist") is null));
     }
 
@@ -366,7 +366,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var card = Card(context.Render<DiscoverPage>(), "tm1");
 
-        Assert.Equal(("Never", "Not Now", 0),
+        Assert.Equal(("Never", "Not now", 0),
             (card.QuerySelector("button.never")?.TextContent, card.QuerySelector("button.not-now")?.TextContent,
              card.QuerySelectorAll("button").Count(b => b.TextContent.Trim() == "Skip")));
     }
@@ -545,7 +545,7 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         pinned.Click();
 
-        Assert.Equal((("Fair Best", "true", "Unpin Fair", "false"), "Best Fair"), (marked, string.Join(" ", Titles(again))));
+        Assert.Equal((("Fair Best", "true", "6.0, unpin Fair", "false"), "Best Fair"), (marked, string.Join(" ", Titles(again))));
     }
 
     [Fact]
@@ -557,7 +557,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var card = Card(context.Render<DiscoverPage>(), "tm1");
 
-        Assert.Equal(("Never Not Now", 0),
+        Assert.Equal(("Not now Never", 0),
             (string.Join(" ", card.QuerySelectorAll(".card-actions button").Select(b => b.TextContent)), card.QuerySelectorAll(".pinned, .badge").Length));
     }
 
@@ -611,7 +611,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var options = context.Render<DiscoverPage>().FindAll("#discover-service option").Select(o => o.TextContent);
 
-        Assert.Equal(["All your services", "Netflix"], options);
+        Assert.Equal(["All services", "Netflix"], options);
     }
 
     [Fact]
@@ -640,6 +640,40 @@ public sealed class DiscoverPageSpecs : IDisposable
         Tick("8");
 
         page.WaitForAssertion(() => Assert.Equal(("Netflix only Prime only", "Netflix only"), (before, string.Join(" ", Titles(page)))));
+    }
+
+    // ── The same words and colours as the phone (#135) ─────────────────────────
+
+    [Fact]
+    public void The_desktop_says_the_same_filter_choices_and_actions_as_the_phone()
+    {
+        SaveCatalogue(Film("tm1", "Heat"));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal((DiscoverPageSpecsWords.Minutes, DiscoverPageSpecsWords.Scores, DiscoverPageSpecsWords.Actions, "📌 Pinned only"),
+            (string.Join(" | ", page.FindAll("#discover-minutes option").Select(o => o.TextContent)),
+             string.Join(" | ", page.FindAll("#discover-score option").Select(o => o.TextContent)),
+             string.Join(" | ", Card(page, "tm1").QuerySelectorAll(".card-actions button").Select(b => b.TextContent)),
+             page.Find("#discover-pinned").TextContent));
+    }
+
+    [Fact]
+    public void A_watchlist_film_that_is_leaving_has_the_red_edge_and_still_the_watchlist_tag()
+    {
+        SaveRun(("Ronin", "tm1"));
+        var leaving = Film("tm1", "Ronin");
+        leaving.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);
+        SaveCatalogue(leaving);
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm1");
+
+        var tag = card.QuerySelector(".on-watchlist");
+
+        Assert.Equal((true, "★ Watchlist", false),
+            (card.ClassList.Contains("film-card--leaving"), tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
     }
 
     // ── Filters shared with the phone (#134) ───────────────────────────────────
@@ -809,4 +843,12 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         Assert.Contains("next refresh", context.Render<DiscoverPage>().Find(".discover-none").TextContent);
     }
+}
+
+/// <summary>What both Discover pages say (#135), written out here rather than read from the code under test.</summary>
+internal static class DiscoverPageSpecsWords
+{
+    public const string Minutes = "Any length | Up to 1h 30m | Up to 1h 40m | Up to 2h 00m | Up to 2h 30m";
+    public const string Scores = "Any score | 6.0+ | 6.5+ | 7.0+ | 7.5+ | 8.0+";
+    public const string Actions = "Not now | Never";
 }

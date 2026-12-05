@@ -42,7 +42,7 @@ label, .label {
 input:not([type=checkbox]), select {
     font: inherit;
     padding: 0.4rem 0.55rem;
-    border: 1px solid #bbb;
+    border: 1px solid var(--state-plain);
     border-radius: 4px;
     max-width: 24rem;
 }

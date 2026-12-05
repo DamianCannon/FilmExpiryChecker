@@ -101,10 +101,20 @@ public sealed class ReadableColoursSpecs : IDisposable
         return Regex.Match(html, "<style>(.*?)</style>", RegexOptions.Singleline).Groups[1].Value;
     }
 
-    private static void AssertReadable(string css)
+    /// <summary>The phone page (#113) and its own styles, which carry the palette written from <see cref="Palette"/>.</summary>
+    private static async Task<(string Html, string Css)> PhoneAsync()
+    {
+        using var app = new TestApp().WithUser();
+        var html = await app.CreateClient().GetStringAsync("/phone");
+        var css = string.Concat(Regex.Matches(html, "<style>(.*?)</style>", RegexOptions.Singleline).Select(m => m.Groups[1].Value));
+        Assert.Contains(".card", css);   // really the phone page's styles
+        return (html, css);
+    }
+
+    private static void AssertReadable(string css, int atLeast = 15)
     {
         var pairs = TextOn(Rules(css)).ToList();
-        Assert.True(pairs.Count >= 15, $"only {pairs.Count} text colours found: the stylesheet wasn't read");
+        Assert.True(pairs.Count >= atLeast, $"only {pairs.Count} text colours found: the stylesheet wasn't read");
         var unreadable = pairs.Where(p => Contrast(p.Text, p.Background) < Enough)
             .Select(p => $"{p.Selector}: {p.Text} on {p.Background} is {Contrast(p.Text, p.Background):0.00}:1").ToList();
         Assert.Empty(unreadable);
@@ -136,6 +146,68 @@ public sealed class ReadableColoursSpecs : IDisposable
         var colours = Regex.Matches(root, @"--([\w-]+):\s*(#[0-9a-fA-F]{6});").Select(m => (m.Groups[1].Value, m.Groups[2].Value.ToLowerInvariant()));
         Assert.Equal(Palette.Colours, colours);
         Assert.Contains(Palette.RootRule(), ReportCss());
+    }
+
+    // ── One colour per state (#135) ────────────────────────────────────────────
+
+    /// <summary>The state colours drawn as an edge or a border: not the tints, bands, fills or text inks.</summary>
+    private static IEnumerable<(string Name, string Hex)> EdgeStates =>
+        Palette.Colours.Where(c => c.Name.StartsWith("state-", StringComparison.Ordinal)
+            && !Regex.IsMatch(c.Name, "-(tint|band|ink)$") && c.Name is not ("state-gone" or "state-unknown"));
+
+    [Fact]
+    public void Every_state_colour_drawn_as_an_edge_has_at_least_3_to_1_contrast_with_white()
+    {
+        var faint = EdgeStates.Where(c => Contrast(c.Hex, "#ffffff") < 3).Select(c => $"{c.Name} {c.Hex}: {Contrast(c.Hex, "#ffffff"):0.00}:1");
+
+        Assert.True(EdgeStates.Count() >= 8, "the state colours weren't found");
+        Assert.Empty(faint);
+    }
+
+    /// <summary>Each edge colour a card's rule sets (<c>border-left</c>, <c>border-color</c>…), with its selector.</summary>
+    private static List<(string Selector, string Variable)> CardEdges(string css)
+    {
+        css = Regex.Replace(css, @"/\*.*?\*/", "", RegexOptions.Singleline);
+        return Regex.Matches(css, @"([^{}]+)\{([^{}]*)\}")
+            .Where(m => Regex.IsMatch(m.Groups[1].Value, @"\.(film-card|card|cinema-film|trial)(--[\w-]+)?(?![\w-])"))
+            .SelectMany(m => Regex.Matches(m.Groups[2].Value, @"border-(left|left-color|color)\s*:[^;]*var\(--([\w-]+)\)")
+                .Select(d => (m.Groups[1].Value.Trim(), d.Groups[2].Value)))
+            .ToList();
+    }
+
+    [Fact]
+    public async Task Every_cards_edge_colour_on_every_page_and_the_phone_is_a_state_colour()
+    {
+        var edges = CardEdges(await AppCssAsync()).Concat(CardEdges((await PhoneAsync()).Css)).ToList();
+
+        Assert.True(edges.Count >= 12, $"only {edges.Count} card edges found");
+        Assert.Empty(edges.Where(e => !e.Variable.StartsWith("state-", StringComparison.Ordinal)).Select(e => $"{e.Selector}: --{e.Variable}"));
+    }
+
+    /// <summary>Each rule outside <c>:root</c> that writes a colour as a hex code rather than a palette variable.</summary>
+    private static IEnumerable<string> HexOutsideRoot(string css) =>
+        Regex.Matches(Regex.Replace(css, @"/\*.*?\*/", "", RegexOptions.Singleline), @"([^{}]+)\{([^{}]*)\}")
+            .Where(m => !m.Groups[1].Value.Trim().StartsWith(":root", StringComparison.Ordinal))
+            .Where(m => Regex.IsMatch(m.Groups[2].Value, @"#[0-9a-fA-F]{3,8}\b"))
+            .Select(m => $"{m.Groups[1].Value.Trim()} {{{m.Groups[2].Value.Trim()}}}");
+
+    [Fact]
+    public async Task No_page_the_phone_or_the_report_writes_a_colour_of_its_own_outside_the_palette()
+    {
+        var css = await AppCssAsync() + (await PhoneAsync()).Css + ReportCss();
+
+        Assert.Empty(HexOutsideRoot(css));
+    }
+
+    [Fact]
+    public async Task The_phone_page_writes_the_one_palette_and_declares_no_colours_of_its_own_and_its_text_is_readable()
+    {
+        var (_, css) = await PhoneAsync();
+
+        var declared = Regex.Matches(css, @"--[\w-]+:\s*#[0-9a-fA-F]{3,8}").Count;
+        Assert.Contains(Palette.RootRule(), css);
+        Assert.Equal(Palette.Colours.Count, declared);   // the palette's own, and no others
+        AssertReadable(css, atLeast: 10);
     }
 
     [Fact]

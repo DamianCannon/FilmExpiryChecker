@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using FilmExpiryChecker.Config;
 using FilmExpiryChecker.Discover;
+using FilmExpiryChecker.Reporting;
 using FilmExpiryChecker.Storage;
 using FilmExpiryChecker.Web.Phone;
 using Microsoft.AspNetCore.Http;
@@ -391,7 +392,7 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_watchlist_film_has_a_blue_edge_and_says_so_to_screen_readers_with_no_badge()
+    public async Task A_watchlist_film_has_a_violet_edge_and_says_so_in_a_tag()
     {
         using var app = App();
         new RunStore(Data).Save(new SavedRun
@@ -405,9 +406,67 @@ public sealed class PhoneSpecs : IDisposable
         var (page, _, _, _) = await Open(app);
         var heat = CardHtml(page.Body, "tm1");
 
-        Assert.Equal(("card--watchlist", true, false),
-            (Regex.Match(heat, @"card--\w+").Value, heat.Contains("class=\"on-watchlist visually-hidden\"", StringComparison.Ordinal),
-             heat.Contains("badge", StringComparison.Ordinal)));
+        var tag = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(page.Body).QuerySelector("#film-tm1 .on-watchlist");
+
+        Assert.Equal(("card--watchlist", "★ Watchlist", false),
+            (Regex.Match(heat, @"card--\w+").Value, tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
+    }
+
+    [Fact]
+    public async Task A_watchlist_film_that_is_leaving_has_the_red_edge_and_still_the_watchlist_tag()
+    {
+        using var app = App();
+        var catalogue = new CatalogueStore(Data).Load();
+        catalogue.Films.Single(f => f.Id == "tm1").Leaving[8] = new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc);
+        new CatalogueStore(Data).Save(catalogue);
+        new RunStore(Data).Save(new SavedRun
+        {
+            RanAt = Now, Username = "example-user", Region = "GB", ExpiringSoonDays = 14, MyServices = ["8"],
+            Services = [new FilmExpiryChecker.JustWatch.Package { PackageId = 8, ClearName = "Netflix" }],
+            Films = [new SavedFilm { Film = new FilmExpiryChecker.Letterboxd.WatchlistFilm { Title = "Heat", FilmId = "1", Slug = "heat" }, Offers = [],
+                Match = new FilmExpiryChecker.JustWatch.TitleMatch("tm1", "Heat", null, null, null, null) }],
+        });
+
+        var card = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1")!;
+
+        Assert.Equal((true, "★ Watchlist"), (card.ClassList.Contains("card--leaving"), card.QuerySelector(".on-watchlist")?.TextContent));
+    }
+
+    [Fact]
+    public async Task The_phone_says_the_same_filter_choices_and_actions_as_the_desktop_and_shows_the_edge_key()
+    {
+        using var app = App();
+
+        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+
+        Assert.Equal((DiscoverPageSpecsWords.Minutes, DiscoverPageSpecsWords.Scores, DiscoverPageSpecsWords.Actions, "leaving soon pinned on your watchlist"),
+            (string.Join(" | ", page.QuerySelectorAll("select[name=minutes] option").Select(o => o.TextContent)),
+             string.Join(" | ", page.QuerySelectorAll("select[name=score] option").Select(o => o.TextContent)),
+             string.Join(" | ", page.QuerySelectorAll("#film-tm1 .actions button").Select(b => b.TextContent)),
+             System.Text.RegularExpressions.Regex.Replace(page.QuerySelector(".panel .key")!.TextContent.Trim(), @"\s+", " ")));
+    }
+
+    [Fact]
+    public async Task The_pages_theme_colour_and_the_manifests_are_the_palettes_teal()
+    {
+        using var app = App();
+
+        var page = (await Send(app, "GET", "/phone")).Body;
+        var manifest = (await Send(app, "GET", "/manifest.webmanifest")).Body;
+
+        Assert.Equal((Palette.Hex("teal"), Palette.Hex("teal")),
+            (Regex.Match(page, "<meta name=\"theme-color\" content=\"([^\"]+)\"").Groups[1].Value,
+             System.Text.Json.JsonDocument.Parse(manifest).RootElement.GetProperty("theme_color").GetString()));
+    }
+
+    [Fact]
+    public async Task The_score_buttons_name_starts_with_the_score_it_shows()
+    {
+        using var app = App();
+
+        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+
+        Assert.Equal("8.3, pin Heat", page.QuerySelector("#film-tm1 button.score")!.GetAttribute("aria-label"));
     }
 
     [Fact]

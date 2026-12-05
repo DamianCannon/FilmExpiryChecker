@@ -62,6 +62,28 @@ public static class DiscoverChoices
     public static readonly int[] MinuteChoices = [90, 100, 120, 150];
     public static readonly double[] ScoreChoices = [6.0, 6.5, 7.0, 7.5, 8.0];
 
+    // The words both pages use (#135), so the desktop and the phone say the same.
+    public const string AllServices = "All services";
+    public const string AnyLength = "Any length";
+    public const string AnyScore = "Any score";
+    public const string PinnedOnly = "📌 Pinned only";
+    public const string NotNow = "Not now";
+    public const string Never = "Never";
+    public const string NothingPinned = "Nothing pinned yet. Tap or click a film's score to pin it to the top.";
+    public const string NoneMatch = "No films match these filters.";
+
+    /// <summary>"Up to 2h 00m": a "Longest" choice.</summary>
+    public static string MinutesLabel(int minutes) => $"Up to {DiscoverList.Length(minutes)}";
+
+    /// <summary>"7.0+": a "Lowest score" choice.</summary>
+    public static string ScoreLabel(double score) => $"{score.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}+";
+
+    /// <summary>
+    /// "8.7, pin Heat": the score button's name, starting with what it shows (#135), then what pressing it does.
+    /// </summary>
+    public static string PinLabel(DiscoverCard card) =>
+        $"{card.Score?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "No score"}, {(card.Pinned ? "unpin" : "pin")} {card.Film.Title}";
+
     /// <summary>
     /// The remembered filters. A service that's no longer one of <paramref name="services"/> is all of them, and SP and
     /// LP both off (a settings file edited by hand) is both on.
