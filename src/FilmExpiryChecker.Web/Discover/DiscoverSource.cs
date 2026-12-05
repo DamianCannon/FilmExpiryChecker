@@ -1,3 +1,4 @@
+using System.Globalization;
 using FilmExpiryChecker.Discover;
 using FilmExpiryChecker.Letterboxd;
 using FilmExpiryChecker.Storage;
@@ -41,7 +42,9 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
             names,
             now, time.LocalTimeZone, current.JustWatch.ExpiringSoonDays,
             notNow.ToDictionary(f => f.Id, f => f.Until),
-            new PinnedFilmStore(data, log).Ids());
+            new PinnedFilmStore(data, log).Ids(),
+            // The services ticked now, not when the catalogue was fetched (#131): unticking one takes it off at once.
+            current.JustWatch.MyServices.Select(s => int.TryParse(s, CultureInfo.InvariantCulture, out var id) ? id : (int?)null).OfType<int>().ToHashSet());
         var services = cards.SelectMany(c => c.Services).DistinctBy(s => s.PackageId)
             .Select(s => (s.PackageId, s.Name)).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
         // A film put off that's back early (leaving soon) has its card again, so it's not listed as put off.

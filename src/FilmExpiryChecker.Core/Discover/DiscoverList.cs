@@ -101,6 +101,10 @@ public static class DiscoverList
 {
     /// <param name="skipped">Films hidden with Never: never shown.</param>
     /// <param name="pinned">Films pinned (#122): they come first.</param>
+    /// <param name="ticked">
+    /// The services ticked in Settings now (#131): a card shows only these, and a film on none of them has no card. The
+    /// catalogue is as the last refresh fetched it, so a service unticked since is left out here, with nothing deleted.
+    /// </param>
     /// <param name="notNow">
     /// Films hidden with Not Now (#121), and when each comes back: hidden until then, unless it's leaving one of the
     /// services within the "leaving soon" days, so it isn't missed.
@@ -113,9 +117,11 @@ public static class DiscoverList
         IReadOnlyDictionary<int, string> serviceNames,
         DateTimeOffset now, TimeZoneInfo zone, int leavingSoonDays,
         IReadOnlyDictionary<string, DateTimeOffset>? notNow = null,
-        IReadOnlySet<string>? pinned = null) =>
+        IReadOnlySet<string>? pinned = null,
+        IReadOnlySet<int>? ticked = null) =>
         stillToSee
             .Where(f => !skipped.Contains(f.Id))
+            .Where(f => ticked is null || f.Services.Any(ticked.Contains))
             .DistinctBy(f => f.Id)
             .Select(f =>
             {
@@ -126,7 +132,7 @@ public static class DiscoverList
                     facts?.Rating,
                     facts?.Slug,
                     facts?.TrailerId,
-                    f.Services.Distinct().Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
+                    f.Services.Distinct().Where(id => ticked is null || ticked.Contains(id)).Select(id => Service(f, id, serviceNames, now, zone, leavingSoonDays)).ToList(),
                     onWatchlist.Contains(f.Id),
                     f.Genres.Select(Genre.Name).ToList(),
                     pinned?.Contains(f.Id) == true,

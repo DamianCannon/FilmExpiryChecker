@@ -96,6 +96,32 @@ public sealed class PhoneSpecs : IDisposable
         return await Send(app, "POST", $"/phone/{action}", form: form, cookie: cookie);
     }
 
+    // ── Services unticked since the last refresh (#131) ────────────────────────
+
+    [Fact]
+    public async Task The_phone_page_drops_an_unticked_services_films_as_soon_as_settings_are_saved()
+    {
+        using var app = App();
+        var catalogue = new CatalogueStore(Data).Load();
+        catalogue.Films.Add(new CatalogueFilm { Id = "tm3", Title = "Prime only", Year = 2001, ImdbScore = 7.0, ImdbVotes = 9_000, Runtime = 100, Services = [9] });
+        new CatalogueStore(Data).Save(catalogue);
+        void Tick(params string[] services) =>
+            app.Services.GetRequiredService<FilmExpiryChecker.Web.Settings.CurrentSettings>().Save(With(services));
+        AppSettings With(string[] services)
+        {
+            var settings = SettingsStore.Load(Data.SettingsFile);
+            settings.JustWatch.MyServices = services.ToList();
+            return settings;
+        }
+
+        Tick("8", "9");
+        var ticked = (await Send(app, "GET", "/phone")).Body.Contains("id=\"film-tm3\"", StringComparison.Ordinal);
+        Tick("8");
+        var unticked = (await Send(app, "GET", "/phone")).Body.Contains("id=\"film-tm3\"", StringComparison.Ordinal);
+
+        Assert.Equal((true, false), (ticked, unticked));
+    }
+
     // ── Where the phone listens ────────────────────────────────────────────────
 
     [Fact]

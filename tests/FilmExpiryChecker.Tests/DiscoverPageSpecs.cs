@@ -578,6 +578,70 @@ public sealed class DiscoverPageSpecs : IDisposable
         Assert.Equal("watchlist leaving pinned plain", string.Join(" ", new[] { "tm1", "tm2", "tm3", "tm4" }.Select(Edge)));
     }
 
+    // ── Services unticked since the last refresh (#131) ────────────────────────
+
+    private void Tick(params string[] services)
+    {
+        var settings = _current.Load();
+        settings.JustWatch.MyServices = services.ToList();
+        _current.Save(settings);
+    }
+
+    private static string ServicesOn(IRenderedComponent<DiscoverPage> page, string id) =>
+        string.Join(", ", Card(page, id).QuerySelectorAll(".service").Select(s => s.TextContent));
+
+    [Fact]
+    public void A_film_only_on_an_unticked_service_has_no_card_and_one_also_on_a_ticked_one_shows_only_that()
+    {
+        SaveCatalogue(Film("tm1", "Both", services: [8, 9]), Film("tm2", "Prime only", services: [9]), Film("tm3", "Netflix only"));
+        Tick("8");
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Both Netflix only", "Netflix"), (string.Join(" ", Titles(page).Order()), ServicesOn(page, "tm1")));
+    }
+
+    [Fact]
+    public void The_service_filter_lists_only_the_ticked_services()
+    {
+        SaveCatalogue(Film("tm1", "Both", services: [8, 9]), Film("tm2", "Prime only", services: [9]));
+        Tick("8");
+
+        using var context = Context();
+        var options = context.Render<DiscoverPage>().FindAll("#discover-service option").Select(o => o.TextContent);
+
+        Assert.Equal(["All your services", "Netflix"], options);
+    }
+
+    [Fact]
+    public void Unticking_then_ticking_a_service_again_without_a_refresh_brings_its_films_back_as_they_were()
+    {
+        SaveCatalogue(Film("tm1", "Netflix only"), Film("tm2", "Prime only", imdb: 6.0, services: [9]));
+        new PinnedFilmStore(_data).Pin(Film("tm2", "Prime only", services: [9]), Now);
+        new LetterboxdFactsStore(_data).Save(new() { ["tm2"] = new LetterboxdFacts(Now, "prime-only", 4.0) });
+        Tick("8");
+        Tick("8", "9");
+
+        using var context = Context();
+        var card = Card(context.Render<DiscoverPage>(), "tm2");
+
+        Assert.Equal(("true", "7.0"), (card.QuerySelector("button.score")!.GetAttribute("aria-pressed"), card.QuerySelector(".score-value")!.TextContent));
+    }
+
+    [Fact]
+    public void An_open_page_drops_an_unticked_services_films_as_soon_as_settings_are_saved()
+    {
+        SaveCatalogue(Film("tm1", "Netflix only"), Film("tm2", "Prime only", services: [9]));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        var before = string.Join(" ", Titles(page).Order());
+        Tick("8");
+
+        page.WaitForAssertion(() => Assert.Equal(("Netflix only Prime only", "Netflix only"), (before, string.Join(" ", Titles(page)))));
+    }
+
     // ── The heading and the count (owner's review of #113) ─────────────────────
 
     [Fact]
