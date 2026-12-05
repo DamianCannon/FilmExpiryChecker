@@ -85,9 +85,17 @@ public sealed class PhoneSpecs : IDisposable
     {
         var page = await Send(app, "GET", "/phone");
         var cookie = page.Headers.SetCookie.Select(c => c!.Split(';')[0]).Single(c => c.StartsWith(".AspNetCore.Antiforgery", StringComparison.Ordinal));
-        var hidden = Regex.Match(page.Body, @"<input type=""hidden"" name=""(?<name>[^""]+)"" value=""(?<value>[^""]+)""");
-        return (page, cookie, hidden.Groups["name"].Value, System.Net.WebUtility.HtmlDecode(hidden.Groups["value"].Value));
+        // The token is the hidden field that isn't one of the forms' own (film, show, which).
+        var hidden = Parse(page.Body).QuerySelectorAll("input[type=hidden]")
+            .First(i => i.GetAttribute("name") is not ("film" or "show" or "which"));
+        return (page, cookie, hidden.GetAttribute("name")!, hidden.GetAttribute("value")!);
     }
+
+    private static AngleSharp.Html.Dom.IHtmlDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+
+    /// <summary>A film's card on the page, parsed.</summary>
+    private static AngleSharp.Dom.IElement Card(string html, string id) =>
+        Parse(html).QuerySelector($"#film-{id}") ?? throw new Xunit.Sdk.XunitException($"no card for {id}");
 
     private static async Task<Answer> Post(TestApp app, string action, string film = "", string which = "", bool withToken = true)
     {
@@ -120,7 +128,19 @@ public sealed class PhoneSpecs : IDisposable
 
         Assert.Equal((7.0, 120, true, true, false),
             (ticked.DiscoverMinScore, ticked.DiscoverMaxMinutes, ticked.DiscoverPinnedOnly,
-             Regex.IsMatch(page, @"<input[^>]*id=""phone-pinned""[^>]*checked"), unticked.DiscoverPinnedOnly));
+             Parse(page).QuerySelector("#phone-pinned")!.HasAttribute("checked"), unticked.DiscoverPinnedOnly));
+    }
+
+    [Fact]
+    public async Task The_filters_post_takes_a_choice_the_page_doesnt_offer_as_any()
+    {
+        using var app = App();
+        await ApplyFilters(app, ("service", "8"), ("minutes", "120"), ("score", "7.0"));
+
+        await ApplyFilters(app, ("service", "999"), ("minutes", "45"), ("score", "9.9"));
+
+        var display = SettingsStore.Load(Data.SettingsFile).Display;
+        Assert.Equal(((int?)null, (int?)null, (double?)null), (display.DiscoverService, display.DiscoverMaxMinutes, display.DiscoverMinScore));
     }
 
     [Fact]
@@ -128,7 +148,7 @@ public sealed class PhoneSpecs : IDisposable
     {
         using var app = App();
 
-        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
         var pinned = page.QuerySelector("#phone-pinned")!;
 
         Assert.Equal(("checkbox", "pinned", "filters", null),
@@ -174,16 +194,18 @@ public sealed class PhoneSpecs : IDisposable
                 .Select(e => $"{e.Host}:{e.Port}")));
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_app_sets_up_where_it_listens_with_the_phone_on_or_off(bool phone)
+    [InlineData(true, 302)]
+    [InlineData(false, 200)]
+    public async Task With_the_phone_on_its_port_is_the_phone_site_and_with_it_off_it_is_not(bool phone, int status)
     {
         using var app = App(phone);
 
-        // Kestrel's endpoints are only recorded here, not opened: the in-memory test server listens on nothing.
-        var options = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>();
+        // The in-memory test server listens on nothing: the request is given the port, as Kestrel would.
+        // On, it's addressed by the PC's own name, as a phone does; off, the port is the desktop's, on this PC alone.
+        var home = await Send(app, "GET", "/", port: PhonePort, host: phone ? null : $"127.0.0.1:{PhonePort}");
 
-        Assert.Null(Record.Exception(() => options.Value));
+        // On: the phone site, which sends "/" to the phone page. Off: the port is nothing special, and "/" is the desktop's Results.
+        Assert.Equal((status, phone ? "/phone" : null), (home.Status, home.Location));
     }
 
     // ── Only the phone pages on the phone's port ───────────────────────────────
@@ -269,20 +291,16 @@ public sealed class PhoneSpecs : IDisposable
         using var app = App();
 
         var (page, _, field, _) = await Open(app);
-        var heat = page.Body[page.Body.IndexOf("id=\"film-tm1\"", StringComparison.Ordinal)..];
-        heat = heat[..heat.IndexOf("</article>", StringComparison.Ordinal)];
-        var titleHref = Regex.Match(heat, @"<h2>\s*<a href=""(?<href>[^""]+)""").Groups["href"].Value;
-        var serviceHref = Regex.Match(heat, @"<a class=""watch service[^""]*"" href=""(?<href>[^""]+)""").Groups["href"].Value;
+        var heat = Card(page.Body, "tm1");
+        string? Href(string selector) => heat.QuerySelector(selector)?.GetAttribute("href");
 
-        Assert.Equal((false, "https://www.netflix.com/title/70060011", "https://www.netflix.com/title/70060011", 3, true, true, true, true, true),
-            (page.Body.Contains("blazor.web.js", StringComparison.Ordinal),
-             titleHref, serviceHref,
-             Regex.Matches(heat, $@"<input type=""hidden"" name=""{Regex.Escape(field)}"" value=""[^""]+""").Count,   // each button's form has its token
-             heat.Contains("href=\"https://letterboxd.com/imdb/tt0113277/\"", StringComparison.Ordinal),
-             heat.Contains("A thief &amp; a detective.", StringComparison.Ordinal),
-             heat.Contains("action=\"/phone/pin\"", StringComparison.Ordinal),
-             heat.Contains("action=\"/phone/never\"", StringComparison.Ordinal),
-             heat.Contains("action=\"/phone/not-now\"", StringComparison.Ordinal)));
+        Assert.DoesNotContain("blazor.web.js", page.Body, StringComparison.Ordinal);
+        Assert.Equal("https://www.netflix.com/title/70060011", Href("h2 a"));
+        Assert.Equal("https://www.netflix.com/title/70060011", Href("a.watch.service"));
+        Assert.Equal("https://letterboxd.com/imdb/tt0113277/", Href("a.rating-letterboxd"));
+        Assert.Equal("A thief & a detective.", heat.QuerySelector(".synopsis > summary")?.TextContent);
+        Assert.Equal(["/phone/pin", "/phone/not-now", "/phone/never"], heat.QuerySelectorAll("form").Select(f => f.GetAttribute("action")));
+        Assert.All(heat.QuerySelectorAll("form"), f => Assert.NotNull(f.QuerySelector($"input[type=hidden][name='{field}']")));   // each button's form has its token
     }
 
     // ── The buttons, with antiforgery ──────────────────────────────────────────
@@ -325,30 +343,25 @@ public sealed class PhoneSpecs : IDisposable
              page.Body.Contains("id=\"film-tm1\"", StringComparison.Ordinal), page.Body.Contains("id=\"film-tm2\"", StringComparison.Ordinal)));
     }
 
-    /// <summary>One card's markup, from its opening tag to its end.</summary>
-    private static string CardHtml(string body, string id)
-    {
-        var start = body.LastIndexOf("<article", body.IndexOf($"id=\"film-{id}\"", StringComparison.Ordinal), StringComparison.Ordinal);
-        return body[start..(body.IndexOf("</article>", start, StringComparison.Ordinal))];
-    }
-
     // ── The phone layout (owner's review of #113) ──────────────────────────────
 
     [Fact]
-    public async Task The_score_is_the_pin_lit_and_unpinning_once_pinned_and_the_card_has_a_red_edge()
+    public async Task The_score_is_the_pin_lit_and_unpinning_once_pinned_and_the_card_has_the_pinned_edge()
     {
         using var app = App();
         var (before, _, _, _) = await Open(app);
 
         await Post(app, "pin", "tm1");
         var (after, _, _, _) = await Open(app);
-        var was = CardHtml(before.Body, "tm1");
-        var now = CardHtml(after.Body, "tm1");
+        (string? Action, string? Pressed, bool Edge, string? Score) Look(string body, string edge)
+        {
+            var card = Card(body, "tm1");
+            return (card.QuerySelector(".pin-form")?.GetAttribute("action"), card.QuerySelector("button.score")?.GetAttribute("aria-pressed"),
+                card.ClassList.Contains($"card--{edge}"), card.QuerySelector(".score-value")?.TextContent);
+        }
 
-        Assert.Equal(("action=\"/phone/pin\"", "aria-pressed=\"false\"", "card--plain", "action=\"/phone/unpin\"", "aria-pressed=\"true\"", "card--pinned", "8.3"),
-            (Regex.Match(was, @"action=""/phone/u?n?pin""").Value, Regex.Match(was, @"class=""score"" aria-pressed=""\w+""").Value[14..], Regex.Match(was, @"card--\w+").Value,
-             Regex.Match(now, @"action=""/phone/u?n?pin""").Value, Regex.Match(now, @"class=""score"" aria-pressed=""\w+""").Value[14..], Regex.Match(now, @"card--\w+").Value,
-             Regex.Match(now, @"<span class=""score-value"">([^<]+)</span>").Groups[1].Value));
+        Assert.Equal(("/phone/pin", "false", true, "8.3"), Look(before.Body, "plain"));
+        Assert.Equal(("/phone/unpin", "true", true, "8.3"), Look(after.Body, "pinned"));
     }
 
     [Fact]
@@ -358,11 +371,12 @@ public sealed class PhoneSpecs : IDisposable
 
         var never = await Post(app, "never", "tm1");
         var landed = await Send(app, "GET", never.Location![..never.Location!.IndexOf('#')]);
-        var undo = Regex.Match(landed.Body, @"<form class=""undo""[^>]*action=""(?<action>[^""]+)"".*?<span>(?<text>.*?)</span>", RegexOptions.Singleline);
+        var undo = Parse(landed.Body).QuerySelector("form.undo")!;
         await Post(app, "bring-back", "tm1");
 
-        Assert.Equal(("/phone?undo=never&film=tm1#film-tm2", "/phone/bring-back", "Never: <b>Heat (1995)</b>", 0),
-            (never.Location, undo.Groups["action"].Value, undo.Groups["text"].Value, new SkippedFilmStore(Data).All().Count));
+        Assert.Equal(("/phone?undo=never&film=tm1#film-tm2", "/phone/bring-back", "Never: Heat (1995)", "Heat (1995)", 0),
+            (never.Location, undo.GetAttribute("action"), undo.QuerySelector("span")!.TextContent, undo.QuerySelector("span b")!.TextContent,
+             new SkippedFilmStore(Data).All().Count));
     }
 
     [Fact]
@@ -404,12 +418,11 @@ public sealed class PhoneSpecs : IDisposable
         });
 
         var (page, _, _, _) = await Open(app);
-        var heat = CardHtml(page.Body, "tm1");
+        var heat = Card(page.Body, "tm1");
+        var tag = heat.QuerySelector(".on-watchlist");
 
-        var tag = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(page.Body).QuerySelector("#film-tm1 .on-watchlist");
-
-        Assert.Equal(("card--watchlist", "★ Watchlist", false),
-            (Regex.Match(heat, @"card--\w+").Value, tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
+        Assert.Equal((true, "★ Watchlist", false),
+            (heat.ClassList.Contains("card--watchlist"), tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
     }
 
     [Fact]
@@ -427,7 +440,7 @@ public sealed class PhoneSpecs : IDisposable
                 Match = new FilmExpiryChecker.JustWatch.TitleMatch("tm1", "Heat", null, null, null, null) }],
         });
 
-        var card = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1")!;
+        var card = Parse((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1")!;
 
         Assert.Equal((true, "★ Watchlist"), (card.ClassList.Contains("card--leaving"), card.QuerySelector(".on-watchlist")?.TextContent));
     }
@@ -437,7 +450,7 @@ public sealed class PhoneSpecs : IDisposable
     {
         using var app = App();
 
-        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
 
         Assert.Equal((DiscoverPageSpecsWords.Minutes, DiscoverPageSpecsWords.Scores, DiscoverPageSpecsWords.Actions, "leaving soon pinned on your watchlist"),
             (string.Join(" | ", page.QuerySelectorAll("select[name=minutes] option").Select(o => o.TextContent)),
@@ -455,7 +468,7 @@ public sealed class PhoneSpecs : IDisposable
         var manifest = (await Send(app, "GET", "/manifest.webmanifest")).Body;
 
         Assert.Equal((Palette.Hex("teal"), Palette.Hex("teal")),
-            (Regex.Match(page, "<meta name=\"theme-color\" content=\"([^\"]+)\"").Groups[1].Value,
+            (Parse(page).QuerySelector("meta[name=theme-color]")?.GetAttribute("content"),
              System.Text.Json.JsonDocument.Parse(manifest).RootElement.GetProperty("theme_color").GetString()));
     }
 
@@ -472,10 +485,33 @@ public sealed class PhoneSpecs : IDisposable
 
         Assert.All(answers, a =>
         {
-            var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(a.Body);
+            var page = Parse(a.Body);
             Assert.Equal(("/phone", true), (page.QuerySelector("a.back")?.GetAttribute("href"), a.Headers.ContentSecurityPolicy.ToString().StartsWith("default-src 'none'", StringComparison.Ordinal)));
         });
         Assert.Equal((404, 400), (answers[0].Status, answers[1].Status));
+    }
+
+    [Fact]
+    public async Task The_page_its_redirects_and_its_errors_all_carry_the_strict_headers()
+    {
+        using var app = App();
+
+        var answers = new Dictionary<string, Answer>
+        {
+            ["page"] = await Send(app, "GET", "/phone"),
+            ["redirect"] = await Post(app, "pin", "tm1"),
+            ["error"] = await Send(app, "GET", "/no-such-page"),
+        };
+
+        foreach (var (what, a) in answers)
+        {
+            Assert.True(a.Headers.ContentSecurityPolicy.ToString() is var csp && csp.Contains("default-src 'none'", StringComparison.Ordinal)
+                && csp.Contains("frame-ancestors 'none'", StringComparison.Ordinal) && !csp.Contains("script-src", StringComparison.Ordinal),
+                $"{what}: CSP {a.Headers.ContentSecurityPolicy}");
+            Assert.Equal(("DENY", "nosniff", "no-referrer"),
+                (a.Headers.XFrameOptions.ToString(), a.Headers.XContentTypeOptions.ToString(), a.Headers["Referrer-Policy"].ToString()));
+        }
+        Assert.Equal(("no-store", "no-store"), (answers["page"].Headers.CacheControl.ToString(), answers["error"].Headers.CacheControl.ToString()));
     }
 
     [Fact]
@@ -483,7 +519,7 @@ public sealed class PhoneSpecs : IDisposable
     {
         using var app = App();
 
-        var link = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1 .rating-letterboxd")!;
+        var link = Parse((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1 .rating-letterboxd")!;
 
         Assert.StartsWith(link.TextContent.Trim(), link.GetAttribute("aria-label"), StringComparison.Ordinal);
     }
@@ -493,7 +529,7 @@ public sealed class PhoneSpecs : IDisposable
     {
         using var app = App();
 
-        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
 
         Assert.Equal("8.3, pin Heat", page.QuerySelector("#film-tm1 button.score")!.GetAttribute("aria-label"));
     }
