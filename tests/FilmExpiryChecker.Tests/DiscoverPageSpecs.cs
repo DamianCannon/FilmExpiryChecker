@@ -100,7 +100,7 @@ public sealed class DiscoverPageSpecs : IDisposable
         var card = Card(context.Render<DiscoverPage>(), "tm1");
 
         Assert.Equal(("Action & Adventure · Crime · Drama", "A thief and a detective.", "2h 50m"),
-            (card.QuerySelector(".genres")!.TextContent, card.QuerySelector(".synopsis")!.TextContent, card.QuerySelector(".runtime")!.TextContent));
+            (card.QuerySelector(".genres")!.TextContent, card.QuerySelector(".synopsis > p")!.TextContent, card.QuerySelector(".runtime")!.TextContent));
     }
 
     [Fact]
@@ -674,6 +674,53 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         Assert.Equal((true, "★ Watchlist", false),
             (card.ClassList.Contains("film-card--leaving"), tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
+    }
+
+    // ── Undo, and the whole synopsis (#138) ────────────────────────────────────
+
+    [Theory]
+    [InlineData("never", "Never")]
+    [InlineData("not-now", "Not now")]
+    public void Hiding_a_film_offers_undo_naming_it_and_undo_brings_it_back(string button, string said)
+    {
+        SaveCatalogue(Film("tm1", "Heat", imdb: 8.0), Film("tm2", "Ronin", imdb: 7.0));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        Card(page, "tm1").QuerySelector($"button.{button}")!.Click();
+        var offered = (page.Find(".undo span").TextContent, string.Join(" ", Titles(page)));
+        page.Find(".undo-button").Click();
+
+        Assert.Equal(($"{said}: Heat (2000)", "Ronin", "Heat Ronin", 0),
+            (offered.Item1, offered.Item2, string.Join(" ", Titles(page)), page.FindAll(".undo").Count));
+    }
+
+    [Fact]
+    public void Hiding_a_second_film_offers_undo_for_that_one()
+    {
+        SaveCatalogue(Film("tm1", "Heat", imdb: 8.0), Film("tm2", "Ronin", imdb: 7.0), Film("tm3", "Thief", imdb: 6.0));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        Card(page, "tm1").QuerySelector("button.never")!.Click();
+        Card(page, "tm2").QuerySelector("button.not-now")!.Click();
+        page.Find(".undo-button").Click();
+
+        // Undo brings back Ronin, the one hidden last; Heat stays hidden.
+        Assert.Equal("Ronin Thief", string.Join(" ", Titles(page)));
+    }
+
+    [Fact]
+    public void The_synopsis_opens_to_the_whole_text()
+    {
+        var film = Film("tm1", "Heat");
+        film.Synopsis = string.Concat(Enumerable.Repeat("A long synopsis. ", 40)).Trim();
+        SaveCatalogue(film);
+
+        using var context = Context();
+        var synopsis = Card(context.Render<DiscoverPage>(), "tm1").QuerySelector("details.synopsis")!;
+
+        Assert.Equal((film.Synopsis, film.Synopsis), (synopsis.QuerySelector("summary")!.TextContent, synopsis.QuerySelector("p")!.TextContent));
     }
 
     // ── Filters shared with the phone (#134) ───────────────────────────────────

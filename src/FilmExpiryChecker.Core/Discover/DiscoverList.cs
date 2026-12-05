@@ -19,12 +19,12 @@ public static class DiscoverScore
     };
 }
 
+/// <summary>What a Discover card's edge says about the film. Its name, lower-cased, is the card's CSS modifier.</summary>
+public enum CardEdge { Plain, Watchlist, Pinned, Leaving }
+
 /// <summary>A service a Discover film is on, and when it leaves it, if JustWatch says.</summary>
 /// <param name="LeavingSoon">It leaves within the "leaving soon" days, as on Results.</param>
 /// <param name="Url">The film's page on the service, if JustWatch gives one (#124).</param>
-/// <summary>What a Discover card's left edge says about the film. Its name, lower-cased, is the card's CSS modifier.</summary>
-public enum CardEdge { Plain, Watchlist, Pinned, Leaving }
-
 public sealed record DiscoverService(int PackageId, string Name, DateTime? Leaves, bool LeavingSoon, string? Url = null);
 
 /// <summary>One film on Discover: one card, however many of the owner's services it's on.</summary>

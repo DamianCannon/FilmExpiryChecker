@@ -33,6 +33,7 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
         var now = time.GetUtcNow();
         var notNow = new NotNowFilmStore(data, log).Active(now);
         var current = settings.Load();
+        var ticked = Ticked(current);
 
         var cards = DiscoverList.Build(
             StillToSee.From(catalogue, new SeenFilmStore(data).Films),
@@ -44,14 +45,32 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
             notNow.ToDictionary(f => f.Id, f => f.Until),
             new PinnedFilmStore(data, log).Ids(),
             // The services ticked now, not when the catalogue was fetched (#131): unticking one takes it off at once.
-            current.JustWatch.MyServices.Select(s => int.TryParse(s, CultureInfo.InvariantCulture, out var id) ? id : (int?)null).OfType<int>().ToHashSet());
-        var services = cards.SelectMany(c => c.Services).DistinctBy(s => s.PackageId)
-            .Select(s => (s.PackageId, s.Name)).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            ticked);
+        var services = ServicesOf(catalogue, names, ticked);
         // A film put off that's back early (leaving soon) has its card again, so it's not listed as put off.
         var shown = cards.Select(c => c.Film.Id).ToHashSet();
         return new DiscoverView(cards, services, skipped.OrderByDescending(s => s.SkippedAt).ToList(), catalogue.Films.Count > 0,
             notNow.Where(f => !shown.Contains(f.Id)).ToList());
     }
+
+    /// <summary>
+    /// The services Discover can be narrowed to, without building its cards (#138): for checking a filter the phone
+    /// posts. The same list <see cref="Load"/> gives.
+    /// </summary>
+    public IReadOnlyList<(int PackageId, string Name)> Services()
+    {
+        var names = (latest.Run?.Services ?? []).DistinctBy(s => s.PackageId).ToDictionary(s => s.PackageId, s => s.ClearName);
+        return ServicesOf(Catalogue(), names, Ticked(settings.Load()));
+    }
+
+    /// <summary>The ticked services the catalogue has films on, by name, named as the cards name them.</summary>
+    private static List<(int PackageId, string Name)> ServicesOf(Catalogue catalogue, IReadOnlyDictionary<int, string> names, IReadOnlySet<int> ticked) =>
+        catalogue.Films.SelectMany(f => f.Services).Where(ticked.Contains).Distinct()
+            .Select(id => (id, names.GetValueOrDefault(id) ?? $"Service {id}"))
+            .OrderBy(s => s.Item2, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static HashSet<int> Ticked(FilmExpiryChecker.Config.AppSettings current) =>
+        current.JustWatch.MyServices.Select(s => int.TryParse(s, CultureInfo.InvariantCulture, out var id) ? id : (int?)null).OfType<int>().ToHashSet();
 
     /// <summary>The saved catalogue, read again only when the file has changed. Not to be changed: it's shared.</summary>
     private Catalogue Catalogue()

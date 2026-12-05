@@ -116,12 +116,26 @@ a.service:hover, a.trailer:hover { text-decoration: underline; }
 /* On your watchlist, said in words too (#135): the edge alone is lost when the film is also leaving or pinned. */
 .tag--watchlist { color: var(--state-watchlist-ink); background: var(--state-watchlist-tint); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 .genres { color: var(--muted); }
-.synopsis {
+/* Four lines, and a click opens the rest (#138). */
+.synopsis { font-size: 13px; margin: 0.2rem 0; }
+.synopsis > summary {
+    list-style: none;
     display: -webkit-box;
     -webkit-line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    cursor: pointer;
 }
+.synopsis > summary::-webkit-details-marker { display: none; }
+.synopsis[open] > summary { display: none; }
+.synopsis > p { margin: 0; }
+
+/* After Never or Not now (#138): the film, and Undo. */
+.undo { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.75rem; padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+        background: var(--ink); color: var(--paper); border-radius: 6px; font-size: 14px; width: fit-content; max-width: 100%; }
+.undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-button { font: inherit; font-weight: 700; color: var(--teal-light); background: var(--ink); border: 0; cursor: pointer; padding: 0.15rem 0.5rem; }
+.undo-button:hover { text-decoration: underline; }
 
 .card-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.4rem !important; }
 .never, .not-now, .bring-back, .show-more button {
