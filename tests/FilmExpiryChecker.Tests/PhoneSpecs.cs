@@ -327,7 +327,7 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_watchlist_film_has_a_teal_edge_and_says_so_to_screen_readers_with_no_badge()
+    public async Task A_watchlist_film_has_a_blue_edge_and_says_so_to_screen_readers_with_no_badge()
     {
         using var app = App();
         new RunStore(Data).Save(new SavedRun
