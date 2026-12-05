@@ -12,9 +12,13 @@ namespace FilmExpiryChecker.Discover;
 /// <param name="TrailerId">The YouTube ID of the trailer the page plays.</param>
 /// <param name="NoPage">Letterboxd has no page for the film: asked again after 30 days.</param>
 /// <param name="Failed">The page didn't load (a fault, or Cloudflare's check): asked again the next day.</param>
+/// <param name="AskedByImdb">
+/// No page was found by IMDb ID as well as by TMDb ID. A film with no page by TMDb ID alone, from before Letterboxd was
+/// also asked by IMDb ID, is asked again at once.
+/// </param>
 public sealed record LetterboxdFacts(
     DateTimeOffset ReadAt, string? Slug = null, double? Rating = null, int? Ratings = null, string? TmdbId = null,
-    string? TrailerId = null, bool NoPage = false, bool Failed = false);
+    string? TrailerId = null, bool NoPage = false, bool Failed = false, bool AskedByImdb = false);
 
 /// <summary>Keeps each Discover film's <see cref="LetterboxdFacts"/>, by JustWatch ID.</summary>
 public sealed class LetterboxdFactsStore(DataFolder data, ILogger? log = null)
@@ -38,7 +42,10 @@ public static class RatingQueue
     public static bool IsAnswered(CatalogueFilm film, IReadOnlyDictionary<string, LetterboxdFacts> known, DateTimeOffset now) =>
         known.TryGetValue(film.Id, out var facts)
         && !facts.Failed
-        && (!facts.NoPage || now - facts.ReadAt < NoPageAskedAgainAfter);
+        && (!facts.NoPage || (now - facts.ReadAt < NoPageAskedAgainAfter && (facts.AskedByImdb || !HasBothIds(film))));
+
+    /// <summary>Whether Letterboxd is asked by TMDb ID first, and so can be asked by IMDb ID after.</summary>
+    public static bool HasBothIds(CatalogueFilm film) => int.TryParse(film.TmdbId, out _) && !string.IsNullOrEmpty(film.ImdbId);
 
     // A film whose page failed waits a day, so a few that always fail can't stop every batch at the top of the queue.
     private static bool IsWaiting(CatalogueFilm film, IReadOnlyDictionary<string, LetterboxdFacts> known, DateTimeOffset now) =>
@@ -100,6 +107,15 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                 var page = int.TryParse(film.TmdbId, out var tmdb)
                     ? await scraper.TryFetchFilmPageByTmdbAsync(tmdb, ct)
                     : await scraper.TryFetchFilmPageByImdbAsync(film.ImdbId!, ct);
+                // Letterboxd's own TMDb ID for a film can differ from JustWatch's (One Piece Fan Letter): by IMDb ID
+                // it's often found after all.
+                var askedByImdb = false;
+                if (page.Answered && (page.NotFound || page.Slug is null) && RatingQueue.HasBothIds(film))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(300), time, ct);
+                    page = await scraper.TryFetchFilmPageByImdbAsync(film.ImdbId!, ct);
+                    askedByImdb = true;
+                }
                 var now = time.GetUtcNow();
                 if (!page.Answered)
                 {
@@ -113,7 +129,7 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                 // no film's own name and address on it, that's no page too.
                 if (page.NotFound || page.Slug is null)
                 {
-                    known[film.Id] = new LetterboxdFacts(now, NoPage: true);
+                    known[film.Id] = new LetterboxdFacts(now, NoPage: true, AskedByImdb: askedByImdb);
                     noPage++;
                 }
                 else
