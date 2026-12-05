@@ -179,6 +179,13 @@ public sealed class AutoRefreshSpecs : IDisposable
 internal sealed class ManualClock(DateTimeOffset now, TimeZoneInfo zone) : TimeProvider
 {
     private readonly List<Timer> _timers = new();
+    private readonly TaskCompletionSource _created = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completes when the first timer is made. A hosted service makes its timer on a background thread (in .NET 10
+    /// all of ExecuteAsync runs there), so it may not exist yet when StartAsync returns: wait for this, not assume.
+    /// </summary>
+    public Task TimerCreated => _created.Task;
 
     public DateTimeOffset Now { get; set; } = now;
 
@@ -187,19 +194,25 @@ internal sealed class ManualClock(DateTimeOffset now, TimeZoneInfo zone) : TimeP
     public override TimeZoneInfo LocalTimeZone => zone;
 
     /// <summary>How often each live timer repeats.</summary>
-    public IEnumerable<TimeSpan> Periods => _timers.Where(t => !t.Disposed).Select(t => t.Period);
+    public IEnumerable<TimeSpan> Periods
+    {
+        get { lock (_timers) return _timers.Where(t => !t.Disposed).Select(t => t.Period).ToList(); }
+    }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new Timer(callback, state, period);
-        _timers.Add(timer);
+        lock (_timers) _timers.Add(timer);
+        _created.TrySetResult();
         return timer;
     }
 
     /// <summary>Fires every live timer once, as if its time had come.</summary>
     public void Fire()
     {
-        foreach (var timer in _timers.Where(t => !t.Disposed).ToList()) timer.Callback(timer.State);
+        List<Timer> live;
+        lock (_timers) live = _timers.Where(t => !t.Disposed).ToList();
+        foreach (var timer in live) timer.Callback(timer.State);
     }
 
     private sealed class Timer(TimerCallback callback, object? state, TimeSpan period) : ITimer

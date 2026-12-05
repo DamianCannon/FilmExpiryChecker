@@ -70,11 +70,12 @@ public sealed class ScheduledWorkSpecs : IDisposable
         await schedule.StartAsync(CancellationToken.None);
         try
         {
+            // The timer is made on a background thread (#139: assuming it already existed made this test flaky).
+            await Awaits.For(clock.TimerCreated, "the hourly timer to be made");
             Assert.Equal(new[] { TimeSpan.FromHours(1) }, clock.Periods);
             clock.Now = Local(3, 8);
             clock.Fire();
-            for (var waited = TimeSpan.Zero; _refresh.Requests == 0 && waited < Awaits.Patience; waited += TimeSpan.FromMilliseconds(20))
-                await Task.Delay(20);   // the timer's tick is handled on another thread
+            await Awaits.For(_refresh.Requested, "the day's refresh to be asked for");   // the tick is handled on another thread
         }
         finally
         {

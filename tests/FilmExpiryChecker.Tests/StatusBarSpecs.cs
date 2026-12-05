@@ -16,9 +16,34 @@ internal sealed class FakeRefreshStatus : IRefreshStatus
     public event Action<RefreshState>? Changed;
     public int Requests { get; private set; }
 
+    private readonly List<(int Count, TaskCompletionSource Done)> _waiting = new();
+
+    /// <summary>Completes at the first refresh asked for, from whatever thread asks.</summary>
+    public Task Requested => WhenRequests(1);
+
+    /// <summary>Completes once <paramref name="count"/> refreshes have been asked for, from whatever thread asks.</summary>
+    public Task WhenRequests(int count)
+    {
+        lock (_waiting)
+        {
+            if (Requests >= count) return Task.CompletedTask;
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waiting.Add((count, done));
+            return done.Task;
+        }
+    }
+
     public bool RequestRefresh(bool afterCurrent = false)
     {
-        Requests++;
+        lock (_waiting)
+        {
+            Requests++;
+            foreach (var w in _waiting.Where(w => Requests >= w.Count).ToList())
+            {
+                w.Done.TrySetResult();
+                _waiting.Remove(w);
+            }
+        }
         AskedAfterCurrent |= afterCurrent;
         return true;
     }

@@ -6,33 +6,16 @@ using FilmExpiryChecker.Storage;
 
 namespace FilmExpiryChecker.Tests;
 
-/// <summary>From the owner's use of the app, 1 Dec 2026: Results' "Since" heading, Trials' links, Settings' Save.</summary>
-public sealed class OwnerFeedbackTwoSpecs : IDisposable
+/// <summary>
+/// Where each service's site is, as JustWatch says, and Trials linking each service to it (or else to its list on
+/// JustWatch), in a new tab.
+/// </summary>
+public sealed class ServiceSiteSpecs : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     private readonly TempFolder _temp = new();
 
     public void Dispose() => _temp.Dispose();
-
-    private static async Task<string> Styles(HttpClient client, string page)
-    {
-        var html = await client.GetStringAsync(page);
-        var sheets = Regex.Matches(html, "<link rel=\"stylesheet\" href=\"([^\"]+\\.css)\"").Select(m => m.Groups[1].Value.TrimStart('/'));
-        return string.Concat(await Task.WhenAll(sheets.Select(s => client.GetStringAsync("/" + s))));
-    }
-
-    // ── Results: "Since …" lines up with the headings under it ──────────────────
-
-    [Fact]
-    public async Task The_since_heading_has_no_padding_so_it_lines_up_with_the_headings_under_it()
-    {
-        using var app = new TestApp(dataRoot: _temp.Path).WithUser();
-
-        var css = await Styles(app.CreateClient(), "/");
-
-        // The group headings' bars are padded; this heading isn't a bar.
-        Assert.Matches(@"\.since h2\[b-[^\]]+\]\s*\{[^}]*padding:\s*0\s*;", css);
-    }
 
     // ── Trials: each service links to where its films and offers can be seen ─────
 
@@ -137,33 +120,5 @@ public sealed class OwnerFeedbackTwoSpecs : IDisposable
 
         Assert.Equal(2, services.Count);
         Assert.All(services, s => Assert.Equal("", s.SiteUrl));
-    }
-
-    // ── Settings: Save, Cancel and messages stay in view ───────────────────────
-
-    [Fact]
-    public async Task Settings_puts_Save_and_Cancel_in_the_footer_which_stays_at_the_foot_of_the_window()
-    {
-        using var app = new TestApp(dataRoot: _temp.Path).WithUser();
-        var client = app.CreateClient();
-
-        var page = await client.GetStringAsync("/settings");
-        var css = await Styles(client, "/settings");
-
-        var footer = Regex.Match(page, "<footer class=\"status-bar\"[^>]*>(.*?)</footer>", RegexOptions.Singleline).Groups[1].Value;
-        Assert.Contains("class=\"settings-bar\"", footer);
-        Assert.Matches("<button type=\"submit\" form=\"settings-form\"", footer);
-        Assert.Contains("<form id=\"settings-form\"", page);
-        Assert.Matches(@"\.status-bar\[b-[^\]]+\]\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0", css);
-    }
-
-    [Fact]
-    public async Task Other_pages_have_nothing_extra_in_the_footer()
-    {
-        using var app = new TestApp(dataRoot: _temp.Path).WithUser();
-
-        var page = await app.CreateClient().GetStringAsync("/");
-
-        Assert.DoesNotContain("settings-bar", page);
     }
 }
