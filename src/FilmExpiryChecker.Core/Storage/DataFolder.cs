@@ -162,37 +162,50 @@ public static class SettingsStore
 
     /// <summary>The settings in the file, with defaults for anything missing. Unknown old fields are ignored.</summary>
     /// <remarks>A file that can't be read as settings (hand-edited, say) gives the defaults rather than stopping the
-    /// app; <see cref="Problem"/> says what's wrong, so it can be shown (#47).</remarks>
+    /// app; <see cref="Problem"/> says what's wrong, so it can be shown (#47). So does one that can't be opened.
+    /// Read under the file's lock (#134): reading discards a leftover <c>.part</c>, which mustn't be a save under way.</remarks>
     public static AppSettings Load(string path)
     {
-        SafeFile.DiscardLeftover(path);
-        try
+        lock (FileLocks.For(path))
         {
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new AppSettings();
-        }
-        catch (JsonException)
-        {
-            return new AppSettings();
+            SafeFile.DiscardLeftover(path);
+            try
+            {
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) ?? new AppSettings();
+            }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+            {
+                return new AppSettings();
+            }
         }
     }
 
     /// <summary>Why the settings file can't be read, or null if it can (or doesn't exist yet).</summary>
     public static string? Problem(string path)
     {
-        if (!File.Exists(path)) return null;
-        try
+        lock (FileLocks.For(path))
         {
-            JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json);
-            return null;
-        }
-        catch (JsonException ex)
-        {
-            return ex.LineNumber is { } line ? $"there's a mistake on line {line + 1}" : "it isn't valid";
+            if (!File.Exists(path)) return null;
+            try
+            {
+                JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json);
+                return null;
+            }
+            catch (JsonException ex)
+            {
+                return ex.LineNumber is { } line ? $"there's a mistake on line {line + 1}" : "it isn't valid";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return "it can't be opened";
+            }
         }
     }
 
-    public static void Save(string path, AppSettings settings) =>
-        SafeFile.WriteAllText(path, JsonSerializer.Serialize(settings, Json));
+    public static void Save(string path, AppSettings settings)
+    {
+        lock (FileLocks.For(path)) SafeFile.WriteAllText(path, JsonSerializer.Serialize(settings, Json));
+    }
 }
 
 /// <summary>Where the command line kept its files before the data folder existed.</summary>

@@ -271,8 +271,8 @@
             return;
         }
 
-        // The pages' remembered orders may have changed since this page opened (#88): keep them as they are now.
-        _edit.Display = Current.Load().Display;
+        // The pages' remembered orders and filters may have changed since this page opened (#88): Save keeps them as
+        // they are in the file, read under its lock (#134).
         var effect = Current.Save(_edit);
         _saved = Current.Load();
         _edit = Clone(_saved);

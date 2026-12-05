@@ -176,6 +176,8 @@ public static class PhoneSite
                         Service = int.TryParse(form["service"], CultureInfo.InvariantCulture, out var s) && known.Any(k => k.PackageId == s) ? s : null,
                         MaxMinutes = int.TryParse(form["minutes"], CultureInfo.InvariantCulture, out var m) && DiscoverChoices.MinuteChoices.Contains(m) ? m : null,
                         MinScore = double.TryParse(form["score"], CultureInfo.InvariantCulture, out var sc) && DiscoverChoices.ScoreChoices.Contains(sc) ? sc : null,
+                        // A checkbox in the same form (#134): sent only when ticked.
+                        PinnedOnly = form["pinned"].Count > 0,
                     });
                 });
                 id = "";
