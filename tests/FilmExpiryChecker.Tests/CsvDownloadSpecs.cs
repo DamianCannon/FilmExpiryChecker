@@ -6,8 +6,11 @@ using FilmExpiryChecker.Storage;
 
 namespace FilmExpiryChecker.Tests;
 
-/// <summary>From the owner's use of the app, 30 Nov 2026.</summary>
-public sealed class OwnerFeedbackSpecs : IDisposable
+/// <summary>
+/// The CSV a run downloads as, and where it's offered: a file Excel reads right, from History, not from Results, and
+/// the app's name in the title bar is a name, not a second link to Results.
+/// </summary>
+public sealed class CsvDownloadSpecs : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 30, 9, 0, 0, TimeSpan.Zero);
     private readonly TempFolder _temp = new();
@@ -65,7 +68,7 @@ public sealed class OwnerFeedbackSpecs : IDisposable
         Assert.Contains("Leaving soon — your services", new UTF8Encoding(false).GetString(bytes[3..]));
     }
 
-    // ── Results and the title bar ───────────────────────────────────────────────
+    // ── Where it's offered, and the title bar ───────────────────────────────────
 
     [Fact]
     public async Task Results_has_no_download_link_and_History_still_has_one_for_each_run()
@@ -86,31 +89,5 @@ public sealed class OwnerFeedbackSpecs : IDisposable
 
         Assert.Matches("<span class=\"app-name\"[^>]*>Film Expiry Checker</span>", page);
         Assert.DoesNotMatch("<a class=\"app-name\"", page);
-    }
-
-    // ── Cloudflare's check isn't an answer ──────────────────────────────────────
-
-    private static FakeHttp Answering(string html) => new(_ =>
-        new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden) { Content = new StringContent(html) });
-
-    [Fact]
-    public async Task A_film_page_answered_by_Cloudflares_check_is_not_taken_as_a_page_with_no_score()
-    {
-        var check = "<html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/h/b/orchestrate\"></script></body></html>";
-
-        var page = await new LetterboxdScraper(new HttpClient(Answering(check)), "example-user", time: InstantWaits.Instance)
-            .TryFetchFilmPageAsync("at-the-death-house-door");
-
-        Assert.False(page.Answered);   // so nothing is remembered, and it's read again next time
-    }
-
-    [Fact]
-    public async Task A_plain_403_still_means_no_such_page()
-    {
-        var page = await new LetterboxdScraper(new HttpClient(Answering("<html><body>Forbidden</body></html>")), "example-user", time: InstantWaits.Instance)
-            .TryFetchFilmPageAsync("no-such-film");
-
-        Assert.True(page.Answered);
-        Assert.Null(page.Rating);
     }
 }
