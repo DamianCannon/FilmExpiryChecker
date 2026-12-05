@@ -47,33 +47,33 @@ public class HtmlReporter
                 {{{Palette.RootRule()}}}
                 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
                         font-size: 14px; color: var(--text); max-width: 1100px; margin: 0 auto; padding: 24px; }
-                h1 { font-size: 22px; color: var(--ink); border-bottom: 2px solid var(--accent); padding-bottom: 6px; }
+                h1 { font-size: 22px; color: var(--ink); border-bottom: 2px solid var(--teal); padding-bottom: 6px; }
                 h2 { font-size: 16px; margin-top: 32px; margin-bottom: 8px; padding: 6px 12px;
                       border-radius: 4px; }
-                h2.cat1 { background: var(--accent); color: var(--paper); }
-                h2.cat2 { background: var(--amber); color: var(--ink); }
-                h2.cat3 { background: var(--teal); color: var(--paper); }
-                h2.cat4 { background: var(--blue); color: var(--paper); }
-                h2.cat5 { background: var(--grey); color: var(--ink); }
-                h2.cat6 { background: var(--line); color: var(--muted); }
-                h2.cat7 { background: var(--grey-dark); color: var(--paper); }
+                h2.cat1 { background: var(--state-leaving); color: var(--paper); }
+                h2.cat2 { background: var(--state-soon-band); color: var(--ink); }
+                h2.cat3 { background: var(--state-mine); color: var(--paper); }
+                h2.cat4 { background: var(--state-elsewhere); color: var(--paper); }
+                h2.cat5 { background: var(--state-gone); color: var(--ink); }
+                h2.cat6 { background: var(--state-unknown); color: var(--muted); }
+                h2.cat7 { background: var(--state-rent); color: var(--paper); }
                 .summary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
                             padding: 14px 20px; margin-bottom: 28px; font-size: 13px; }
                 .summary span { margin-right: 24px; }
-                .urgent { color: var(--accent); font-weight: 700; }
+                .urgent { color: var(--state-leaving); font-weight: 700; }
                 table { border-collapse: collapse; width: 100%; margin-bottom: 12px; font-size: 13px; }
                 th { background: var(--table-head); color: var(--paper); text-align: left; padding: 7px 10px; white-space: nowrap; }
                 td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
                 tr:nth-child(even) td { background: var(--panel); }
                 .expiry, .expiry-soon, .expiry-urgent { white-space: nowrap; }
-                .expiry-urgent { color: var(--accent); font-weight: 600; }
-                .expiry-soon { color: var(--amber-text); font-weight: 600; }
+                .expiry-urgent { color: var(--state-leaving); font-weight: 600; }
+                .expiry-soon { color: var(--state-soon); font-weight: 600; }
                 .year { color: var(--muted); white-space: nowrap; }
                 .title { min-width: 150px; }
                 .count { font-size: 12px; font-weight: normal; }
                 .rating { text-align: right; white-space: nowrap; }
                 .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; white-space: nowrap; }
-                .badge.last-chance { background: var(--accent); color: var(--paper); font-weight: 600; }
+                .badge.last-chance { background: var(--state-leaving); color: var(--paper); font-weight: 600; }
                 .badge.stays { background: var(--line); color: var(--muted); }
                 td a { color: inherit; }
               </style>

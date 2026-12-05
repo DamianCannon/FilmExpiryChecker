@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FilmExpiryChecker.Discover;
+using FilmExpiryChecker.Reporting;
 using FilmExpiryChecker.Web.Components.Phone;
 using FilmExpiryChecker.Web.Discover;
 using FilmExpiryChecker.Web.Settings;
@@ -216,8 +217,8 @@ public static class PhoneSite
             start_url = Page,
             scope = "/",
             display = "standalone",
-            background_color = "#ffffff",
-            theme_color = "#1f7a72",
+            background_color = Palette.Hex("paper"),
+            theme_color = Palette.Hex("teal"),   // the page's own theme colour too (#135)
             icons = new[] { new { src = "/icon-256.png", sizes = "256x256", type = "image/png" } },
         }));
     }

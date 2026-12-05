@@ -15,17 +15,17 @@
 
 /* Refreshing: an amber band, so a refresh under way is hard to miss. */
 .status--running {
-    background: var(--amber-light);
-    border-top-color: var(--amber);
+    background: var(--teal-light);
+    border-top-color: var(--teal);
     color: var(--text);
     font-weight: 600;
 }
 
 /* Failed: a red band. */
 .status--failed {
-    background: var(--red-light);
-    border-top-color: var(--accent);
-    color: var(--red-dark);
+    background: var(--state-leaving-tint);
+    border-top-color: var(--state-leaving);
+    color: var(--state-leaving-ink);
     font-weight: 600;
 }
 
@@ -33,11 +33,11 @@
     width: 20rem;
     max-width: 40vw;
     height: 0.9rem;
-    accent-color: var(--accent);
+    accent-color: var(--teal);
 }
 
 .status-retry {
-    background: var(--accent);
+    background: var(--teal);
     border: none;
     color: var(--paper);
     border-radius: 4px;
@@ -47,5 +47,5 @@
 }
 
 .status-settings {
-    color: var(--accent);
+    color: var(--teal-dark);
 }

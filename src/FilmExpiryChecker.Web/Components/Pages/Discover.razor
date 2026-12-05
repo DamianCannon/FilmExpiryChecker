@@ -32,7 +32,7 @@ else
     <div class="discover-filters">
         <label>Service
             <select id="discover-service" @bind="_service" @bind:after="ServiceChanged">
-                <option value="">All your services</option>
+                <option value="">@DiscoverChoices.AllServices</option>
                 @foreach (var (id, name) in _view.Services)
                 {
                     <option value="@id.ToString(CultureInfo.InvariantCulture)">@name</option>
@@ -41,19 +41,19 @@ else
         </label>
         <label>Longest
             <select id="discover-minutes" @bind="_minutes" @bind:after="MinutesChanged">
-                <option value="">Any length</option>
+                <option value="">@DiscoverChoices.AnyLength</option>
                 @foreach (var m in MinuteChoices)
                 {
-                    <option value="@m.ToString(CultureInfo.InvariantCulture)">@Length(m)</option>
+                    <option value="@m.ToString(CultureInfo.InvariantCulture)">@DiscoverChoices.MinutesLabel(m)</option>
                 }
             </select>
         </label>
         <label>Lowest score
             <select id="discover-score" @bind="_score" @bind:after="ScoreChanged">
-                <option value="">Any score</option>
+                <option value="">@DiscoverChoices.AnyScore</option>
                 @foreach (var s in ScoreChoices)
                 {
-                    <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)">@s.ToString("0.0", CultureInfo.InvariantCulture)</option>
+                    <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)">@DiscoverChoices.ScoreLabel(s)</option>
                 }
             </select>
         </label>
@@ -65,7 +65,7 @@ else
                     @onclick="ToggleFeatures" title="Feature films, 60 minutes or longer">LP</button>
         </span>
         <button type="button" id="discover-pinned" class="toggle @(_pinnedOnly ? "toggle--on" : "")" aria-pressed="@(_pinnedOnly ? "true" : "false")"
-                @onclick="TogglePinned" title="Show only the films you've pinned">📌 Pinned</button>
+                @onclick="TogglePinned" title="Show only the films you've pinned">@DiscoverChoices.PinnedOnly</button>
         <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")@if (Ranked() is { } ranked)
             {
                 <span class="ranked" title="How many of these films have had their Letterboxd page read: their score counts Letterboxd's average"> (@ranked% ranked)</span>
@@ -75,8 +75,8 @@ else
     @if (_shown.Count == 0)
     {
         <p class="discover-none">@(_pinnedOnly && !_view.Cards.Any(c => c.Pinned)
-            ? "Nothing pinned yet. Pin a film to keep it at the top."
-            : "No films match these filters.")</p>
+            ? DiscoverChoices.NothingPinned
+            : DiscoverChoices.NoneMatch)</p>
     }
     <div class="discover-cards">
         @foreach (var card in _shown.Take(_showing))
@@ -100,7 +100,7 @@ else
                         }</span>
                         @* The score is the pin (owner's review of #113): lit when pinned, tapped to pin or unpin. *@
                         <button type="button" class="score" aria-pressed="@(card.Pinned ? "true" : "false")"
-                                aria-label="@($"{(card.Pinned ? "Unpin" : "Pin")} {card.Film.Title}")"
+                                aria-label="@DiscoverChoices.PinLabel(card)"
                                 title="@(card.Pinned ? "Pinned: click to take it off the top" : "Score out of 10: click to pin it to the top")"
                                 @onclick="() => TogglePin(card)"><span class="score-value">@(card.Score?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–")</span><span class="pin-mark" aria-hidden="true">📌</span></button>
                     </h2>
@@ -114,10 +114,10 @@ else
                                     Href="@(card.Film.ImdbId is { } imdb ? $"https://www.imdb.com/title/{imdb}/" : null)" />
                             <Rating Source="Letterboxd" Score="card.LetterboxdRating" Named="true" Href="@card.LetterboxdUrl" />
                         </span>
-                        @* Shown by the card's blue edge; said for screen readers. *@
+                        @* Said in words as well as the edge (#135): the edge is lost when the film is also leaving or pinned. *@
                         @if (card.OnWatchlist)
                         {
-                            <span class="on-watchlist visually-hidden">On your watchlist</span>
+                            <span class="on-watchlist tag--watchlist">★ Watchlist</span>
                         }
                     </p>
                     <p class="services">
@@ -147,8 +147,9 @@ else
                         <p class="synopsis">@synopsis</p>
                     }
                     <p class="card-actions">
-                        <button type="button" class="never" @onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">Never</button>
-                        <button type="button" class="not-now" @onclick="() => NotNow(card.Film)" title="Hide this film for a week (sooner if it starts leaving soon)">Not Now</button>
+                        @* Not now, then Never, as on the phone (#135). *@
+                        <button type="button" class="not-now" @onclick="() => NotNow(card.Film)" title="Hide this film for a week (sooner if it starts leaving soon)">@DiscoverChoices.NotNow</button>
+                        <button type="button" class="never" @onclick="() => Never(card.Film)" title="Hide this film for good (you can bring it back from Skipped)">@DiscoverChoices.Never</button>
                     </p>
                 </div>
             </article>

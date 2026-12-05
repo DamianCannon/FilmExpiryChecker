@@ -21,12 +21,12 @@ h2 {
     border-radius: 4px;
 }
 
-.cat1 h2 { background: var(--accent); color: var(--paper); }
-.cat2 h2 { background: var(--amber); color: var(--ink); }
-.cat3 h2 { background: var(--teal); color: var(--paper); }
-.cat4 h2 { background: var(--blue); color: var(--paper); }
-.cat5 h2 { background: var(--grey); color: var(--ink); }
-.cat6 h2 { background: var(--line); color: var(--muted); }
+.cat1 h2 { background: var(--state-leaving); color: var(--paper); }
+.cat2 h2 { background: var(--state-soon-band); color: var(--ink); }
+.cat3 h2 { background: var(--state-mine); color: var(--paper); }
+.cat4 h2 { background: var(--state-elsewhere); color: var(--paper); }
+.cat5 h2 { background: var(--state-gone); color: var(--ink); }
+.cat6 h2 { background: var(--state-unknown); color: var(--muted); }
 
 /* The count in a group's coloured heading takes the heading's colour. */
 h2 .count {
@@ -66,16 +66,16 @@ td a {
 .title { min-width: 150px; }
 .year { color: var(--muted); white-space: nowrap; }
 .expiry, .expiry-soon, .expiry-urgent { white-space: nowrap; }
-.expiry-urgent { color: var(--accent); font-weight: 600; }
-.expiry-soon { color: var(--amber-text); font-weight: 600; }
+.expiry-urgent { color: var(--state-leaving); font-weight: 600; }
+.expiry-soon { color: var(--state-soon); font-weight: 600; }
 
-.cat7 h2 { background: var(--grey-dark); color: var(--paper); }
+.cat7 h2 { background: var(--state-rent); color: var(--paper); }
 
 
 
 .for-others {
-    background: var(--amber-light);
-    border-left: 4px solid var(--amber);
+    background: var(--state-soon-tint);
+    border-left: 4px solid var(--state-soon);
     padding: 0.75rem 1rem;
     margin-bottom: 1rem;
     font-weight: 600;
@@ -93,7 +93,7 @@ td a {
 .since h2 { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; padding: 0; }
 .since h3 { font-size: 0.95rem; margin: 0.75rem 0 0.25rem; }
 .since ul { margin: 0; padding-left: 1.25rem; }
-.since-leaving, .since-lost { color: var(--red-dark); }
+.since-leaving, .since-lost { color: var(--state-leaving-ink); }
 .since-arrived { color: var(--teal-dark); }
 .since-none { color: var(--muted); margin: 0; }
 
@@ -105,7 +105,7 @@ td a {
     margin-left: 0.4rem;
     white-space: nowrap;
 }
-.badge.last-chance { background: var(--accent); color: var(--paper); font-weight: 600; }
+.badge.last-chance { background: var(--state-leaving); color: var(--paper); font-weight: 600; }
 .badge.stays { background: var(--line); color: var(--muted); }
 
 .rating { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -113,7 +113,7 @@ th.rating abbr { text-decoration: none; }
 .badge.in-cinemas { background: var(--teal); color: var(--paper); text-decoration: none; }
 
 /* Find, and the folding groups (#90). */
-.filter input { margin-left: 0.4rem; font: inherit; padding: 0.25rem 0.5rem; border: 1px solid var(--grey); border-radius: 4px; width: 12rem; }
+.filter input { margin-left: 0.4rem; font: inherit; padding: 0.25rem 0.5rem; border: 1px solid var(--state-plain); border-radius: 4px; width: 12rem; }
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary:focus-visible h2 { outline: 2px solid var(--ink); outline-offset: 2px; }

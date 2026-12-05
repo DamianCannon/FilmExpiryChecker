@@ -1,5 +1,6 @@
-/* The palette, used by every page (#75), the same as FilmExpiryChecker.Reporting.Palette, which the HTML report writes
-   (#76; a spec keeps the two the same). Each text colour has at least 4.5:1 contrast with what it sits on. */
+/* The palette, used by every page (#75), the same as FilmExpiryChecker.Reporting.Palette, which the HTML report and the
+   phone page write (#76, #135; a spec keeps them the same). Each text colour has at least 4.5:1 contrast with what it
+   sits on. One colour per state (#135): state-* for a film's state, teal for buttons, links and toggles. */
 :root {
     --ink: #1a1a2e;
     --paper: #ffffff;
@@ -8,19 +9,25 @@
     --panel: #f8f9fa;
     --line: #dee2e6;
     --table-head: #343a40;
-    --accent: #d62839;
     --teal: #238276;
     --teal-dark: #1d6b62;
     --teal-light: #eef6f5;
-    --amber: #f4a261;
-    --amber-text: #b45309;
-    --amber-dark: #7a4a00;
-    --amber-light: #fff4e0;
-    --red-dark: #8a1c26;
-    --red-light: #fdecee;
-    --blue: #457b9d;
-    --grey: #adb5bd;
-    --grey-dark: #6c757d;
+    --state-leaving: #d62839;
+    --state-leaving-tint: #fdecee;
+    --state-leaving-ink: #8a1c26;
+    --state-soon: #b45309;
+    --state-soon-band: #f4a261;
+    --state-soon-tint: #fff4e0;
+    --state-soon-ink: #7a4a00;
+    --state-mine: #238276;
+    --state-elsewhere: #2563eb;
+    --state-rent: #495057;
+    --state-gone: #adb5bd;
+    --state-unknown: #dee2e6;
+    --state-watchlist: #6d28d9;
+    --state-watchlist-tint: #f3effd;
+    --state-pinned: #1a1a2e;
+    --state-plain: #8a939b;
 }
 html, body {
     margin: 0;
@@ -40,7 +47,7 @@ h1:focus {
 }
 
 .blazor-error-boundary {
-    background: #b32121;
+    background: var(--state-leaving-ink);
     padding: 1rem;
     color: white;
 }
@@ -85,8 +92,8 @@ h1:focus {
 }
 
 .notice--ok { background: var(--teal-light); color: var(--teal-dark); }
-.notice--warn { background: var(--amber-light); color: var(--amber-dark); }
-.notice--error { background: var(--red-light); color: var(--red-dark); }
+.notice--warn { background: var(--state-soon-tint); color: var(--state-soon-ink); }
+.notice--error { background: var(--state-leaving-tint); color: var(--state-leaving-ink); }
 
 /* A line of explanation under a heading or field. */
 .hint {
@@ -102,9 +109,9 @@ h1:focus {
 
 .button {
     display: inline-block;
-    background: var(--accent);
+    background: var(--teal);
     color: var(--paper);
-    border: 1px solid var(--accent);
+    border: 1px solid var(--teal);
     border-radius: 4px;
     padding: 0.45rem 1.2rem;
     font: inherit;
@@ -120,7 +127,7 @@ h1:focus {
 
 .button--plain {
     background: none;
-    color: var(--accent);
+    color: var(--teal-dark);
 }
 
 /* In a table row. */
@@ -137,7 +144,7 @@ h1:focus {
 }
 
 .urgent {
-    color: var(--accent);
+    color: var(--state-leaving);
     font-weight: 700;
 }
 

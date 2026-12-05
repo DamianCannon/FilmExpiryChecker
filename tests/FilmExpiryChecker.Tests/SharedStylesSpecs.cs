@@ -8,7 +8,7 @@ namespace FilmExpiryChecker.Tests;
 /// </summary>
 public sealed class SharedStylesSpecs
 {
-    private static readonly string[] Pages = ["/", "/trials", "/cinemas", "/history", "/settings"];
+    private static readonly string[] Pages = ["/", "/discover", "/trials", "/cinemas", "/history", "/settings"];
 
     /// <summary>The classes the pages share, as their rules start: <c>.notice--warn {</c>, <c>.button:disabled {</c>…</summary>
     private static readonly string[] Shared = ["notice", "notice--ok", "notice--warn", "notice--error", "hint", "button", "button--plain", "button--small", "count", "urgent", "order"];
@@ -20,7 +20,7 @@ public sealed class SharedStylesSpecs
             .Select(m => m.Groups[1].Value.TrimStart('/')).ToList();
         var app = await client.GetStringAsync("/" + Assert.Single(sheets, s => s.StartsWith("app.")));
         var scoped = await client.GetStringAsync("/" + Assert.Single(sheets, s => s.EndsWith(".styles.css")));
-        Assert.Contains("--accent", app);
+        Assert.Contains("--teal", app);
         Assert.Contains("[b-", scoped);   // really the pages' own styles, not a page or an error
         return (app, scoped);
     }
@@ -87,7 +87,7 @@ public sealed class SharedStylesSpecs
 
         var (shared, _) = await StylesheetsAsync(app.CreateClient());
 
-        Assert.All(["--accent", "--teal", "--amber", "--blue", "--grey", "--line", "--muted"],
+        Assert.All(["--teal", "--state-leaving", "--state-soon", "--state-watchlist", "--state-pinned", "--state-plain", "--line", "--muted"],
             name => Assert.Matches($@"{name}:\s*#[0-9a-fA-F]{{3,6}};", shared));
     }
 }
