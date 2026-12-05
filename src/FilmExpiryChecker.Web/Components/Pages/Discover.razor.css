@@ -96,6 +96,8 @@
 .score:hover .pin-mark { opacity: 0.7; }
 .score[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--paper); }
 .score[aria-pressed="true"] .pin-mark { filter: none; opacity: 1; }
+/* Pinned, a hover fades it too (owner's review): to the unpinned look, which is what a click gives. */
+.score[aria-pressed="true"]:hover { background: var(--teal-light); color: var(--teal-dark); }
 
 .film-card p { margin: 0.2rem 0; font-size: 13px; }
 .facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; color: var(--muted); }

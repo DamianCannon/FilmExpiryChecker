@@ -27,7 +27,7 @@ public static class Palette
         ("teal", "#238276"),   // buttons, links, toggles, the brand: white on it 4.64
         ("teal-dark", "#1d6b62"),   // teal as text: links
         ("teal-light", "#eef6f5"),
-        ("state-leaving", "#d62839"),   // leaving your services: edges, the first group, urgent dates (4.97 on white)
+        ("state-leaving", "#dc143c"),   // leaving your services: a bright crimson (4.99 on white, 4.75 on the panel; white on it too)
         ("state-leaving-tint", "#fdecee"),   // behind leaving or error text
         ("state-leaving-ink", "#8a1c26"),   // leaving or error text on the tint (8.09)
         ("state-soon", "#b45309"),   // leaving, less pressing: edges and text (5.02)
