@@ -57,6 +57,8 @@
 .film-card--watchlist, .edge--watchlist { border-color: var(--state-watchlist); }
 .discover-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1.5rem; }
 .edge-key { margin: 0; }
+/* Under the heading, as on the other pages (h1 + .hint): the heading is in its row with the key. */
+.discover-hint { margin: -0.5rem 0 1rem; }
 .edge:first-child { margin-left: 0; }
 
 .poster {

@@ -745,15 +745,18 @@ public sealed class DiscoverPageSpecs : IDisposable
     // ── The heading and the count (owner's review of #113) ─────────────────────
 
     [Fact]
-    public void The_edge_key_shares_the_headings_line_and_there_is_no_explanation_under_it()
+    public void The_edge_key_shares_the_headings_line_and_the_score_and_pin_are_explained_under_it()
     {
         SaveCatalogue(Film("tm1", "Heat"));
 
         using var context = Context();
         var page = context.Render<DiscoverPage>();
+        var hint = page.Find(".discover-head + .discover-hint").TextContent;
 
-        Assert.Equal(("Discover", 1, false),
-            (page.Find(".discover-head h1").TextContent, page.FindAll(".discover-head .edge-key").Count, page.Markup.Contains("mean of the IMDb", StringComparison.Ordinal)));
+        Assert.Equal(("Discover", 1, true, true),
+            (page.Find(".discover-head h1").TextContent, page.FindAll(".discover-head .edge-key").Count,
+             hint.Contains("mean of the IMDb score and twice the Letterboxd average", StringComparison.Ordinal),
+             hint.Contains("Click a score to pin the film to the top.", StringComparison.Ordinal)));
     }
 
     [Fact]
