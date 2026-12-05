@@ -24,8 +24,9 @@
     --state-rent: #495057;
     --state-gone: #adb5bd;
     --state-unknown: #dee2e6;
-    --state-watchlist: #6d28d9;
-    --state-watchlist-tint: #f3effd;
+    --state-watchlist: #b8860b;
+    --state-watchlist-tint: #fef9c3;
+    --state-watchlist-ink: #713f12;
     --state-pinned: #1a1a2e;
     --state-plain: #8a939b;
 }

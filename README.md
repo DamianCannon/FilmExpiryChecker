@@ -50,7 +50,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, whi
   - **Filters**: by service, longest running time, lowest score, short films (SP, under an hour) and features (LP), and pinned films only. They're remembered, and shared with the phone.
   - **Click a score to pin the film** to the top; click it again to unpin it.
   - **Not now** hides a film for a week, or until it starts leaving; **Never** hides it for good. Both lists are at the foot of the page, to bring a film back.
-  - **The edge colour** says the most pressing thing about a film: red leaving soon, near-black pinned, violet on your watchlist, grey nothing. A watchlist film also says "★ Watchlist".
+  - **The edge colour** says the most pressing thing about a film: red leaving soon, near-black pinned, gold on your watchlist, grey nothing. A watchlist film also says "★ Watchlist".
   - **A film's title** opens it on the service it's on.
   - **Letterboxd ratings** are read a batch at a time: with each refresh, and every hour while the app runs. The count says how far it has got, e.g. "5,845 films (12% ranked)". Ratings are read again once they're old: after 30 days for films from this year or last, after 180 days for older ones.
   - Untick a service in Settings and its films leave Discover at once. Nothing about them is deleted, so ticking it again brings them back as they were.

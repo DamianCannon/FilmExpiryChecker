@@ -51,7 +51,7 @@
    your services within the "leaving soon" days, else pinned, else on your watchlist. */
 .edge { display: inline-block; width: 0; height: 0.9em; border-left: 4px solid; vertical-align: -0.1em; margin: 0 0.3rem 0 0.75rem; }
 /* The whole thin border takes the colour too (owner's review), so the card stands out: the same state colours as every
-   page (#135), red leaving, ink pinned, violet watchlist. */
+   page (#135), red leaving, ink pinned, gold watchlist. */
 .film-card--leaving, .edge--leaving { border-color: var(--state-leaving); }
 .film-card--pinned, .edge--pinned { border-color: var(--state-pinned); }
 .film-card--watchlist, .edge--watchlist { border-color: var(--state-watchlist); }
@@ -112,7 +112,7 @@ a.trailer::before { content: "▶\FE0E"; }
 a.service:hover, a.trailer:hover { text-decoration: underline; }
 .service--leaving { color: var(--state-leaving-ink); background: var(--state-leaving-tint); border-radius: 4px; padding: 0 0.3rem; font-weight: 600; }
 /* On your watchlist, said in words too (#135): the edge alone is lost when the film is also leaving or pinned. */
-.tag--watchlist { color: var(--state-watchlist); background: var(--state-watchlist-tint); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
+.tag--watchlist { color: var(--state-watchlist-ink); background: var(--state-watchlist-tint); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
 .genres { color: var(--muted); }
 .synopsis {
     display: -webkit-box;

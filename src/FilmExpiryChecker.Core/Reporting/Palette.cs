@@ -9,7 +9,7 @@ namespace FilmExpiryChecker.Reporting;
 /// </summary>
 /// <remarks>
 /// One colour per state, on every page (#135): a film's state is a <c>state-*</c> colour, and nothing else uses one.
-/// Red is leaving your services, amber leaving but less pressing, violet your watchlist, ink pinned, grey no state.
+/// Red is leaving your services, amber leaving but less pressing, gold your watchlist, ink pinned, grey no state.
 /// Buttons, links and toggles are teal. An edge or border state is at least 3:1 against white (WCAG 1.4.11); the
 /// phone's page renders this same rule, so it can't drift.
 /// </remarks>
@@ -39,8 +39,9 @@ public static class Palette
         ("state-rent", "#495057"),   // rent or buy only (8.18)
         ("state-gone", "#adb5bd"),   // a band only: not on any service
         ("state-unknown", "#dee2e6"),   // a band only: not found
-        ("state-watchlist", "#6d28d9"),   // on your watchlist (7.10); never beside state-elsewhere
-        ("state-watchlist-tint", "#f3effd"),   // behind the watchlist tag (violet on it 6.28)
+        ("state-watchlist", "#b8860b"),   // on your watchlist: dark goldenrod (3.25 on white), apart from pinned ink and leaving red
+        ("state-watchlist-tint", "#fef9c3"),   // behind the watchlist tag
+        ("state-watchlist-ink", "#713f12"),    // the watchlist tag's text, on the tint
         ("state-pinned", "#1a1a2e"),   // pinned (17.06)
         ("state-plain", "#8a939b"),   // no state: an edge still seen (3.12)
     ];

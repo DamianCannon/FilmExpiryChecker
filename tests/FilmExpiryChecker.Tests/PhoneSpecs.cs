@@ -392,7 +392,7 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_watchlist_film_has_a_violet_edge_and_says_so_in_a_tag()
+    public async Task A_watchlist_film_has_a_gold_edge_and_says_so_in_a_tag()
     {
         using var app = App();
         new RunStore(Data).Save(new SavedRun
