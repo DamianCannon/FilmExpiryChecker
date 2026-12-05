@@ -61,6 +61,29 @@ public sealed class InCinemasSpecs : IDisposable
     }
 
     [Fact]
+    public void Times_with_seconds_as_the_app_windows_time_box_gives_them_still_filter()
+    {
+        var settings = new CinemaSettings { WeekdaysFrom = "18:00:00", WeekendsFrom = "12:00:00" };
+
+        Assert.Equal((false, true, false, true),
+            (CinemaPlan.Suits(At(Monday(16, 20)), settings), CinemaPlan.Suits(At(Monday(18, 0)), settings),
+             CinemaPlan.Suits(At(Saturday(10, 0)), settings), CinemaPlan.Suits(At(Saturday(12, 0)), settings)));
+    }
+
+    [Fact]
+    public void Times_are_saved_without_seconds()
+    {
+        var current = new FilmExpiryChecker.Web.Settings.CurrentSettings(new FilmExpiryChecker.Storage.DataFolder(_temp.Path));
+        var settings = current.Load();
+        settings.Cinemas.WeekdaysFrom = "18:00:00";
+        settings.Cinemas.WeekendsFrom = "12:00:00";
+
+        current.Save(settings);
+
+        Assert.Equal(("18:00", "12:00"), (current.Load().Cinemas.WeekdaysFrom, current.Load().Cinemas.WeekendsFrom));
+    }
+
+    [Fact]
     public void A_film_with_no_showing_that_suits_isnt_suggested_and_the_rest_show_only_their_suitable_showings_by_day()
     {
         var plan = CinemaPlan.For(

@@ -525,6 +525,19 @@ public sealed class SettingsPageSpecs : IDisposable
     }
 
     [Fact]
+    public void Times_given_with_seconds_as_the_app_windows_time_box_does_are_saved_as_hours_and_minutes()
+    {
+        WithUser();
+        var page = Open();
+
+        page.Find("#weekdays").Input("18:00:00");
+        page.Find("#weekends").Input("12:00:00");
+        SaveOn(page);
+
+        Assert.Equal(("18:00", "12:00"), (Saved.Cinemas.WeekdaysFrom, Saved.Cinemas.WeekendsFrom));
+    }
+
+    [Fact]
     public void A_calendar_address_that_doesnt_give_a_calendar_is_refused_without_saying_the_address()
     {
         WithUser();

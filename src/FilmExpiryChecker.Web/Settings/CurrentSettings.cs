@@ -64,6 +64,9 @@ public sealed class CurrentSettings(DataFolder data)
         tidy.Letterboxd.Username = tidy.Letterboxd.Username.Trim();
         tidy.JustWatch.MyServices = tidy.JustWatch.MyServices.Distinct().ToList();
         tidy.Display = before.Display;
+        // The time box may give seconds ("18:00:00"): kept as "18:00", as the default times are.
+        tidy.Cinemas.WeekdaysFrom = FilmExpiryChecker.Cinemas.CinemaPlan.Tidy(tidy.Cinemas.WeekdaysFrom);
+        tidy.Cinemas.WeekendsFrom = FilmExpiryChecker.Cinemas.CinemaPlan.Tidy(tidy.Cinemas.WeekendsFrom);
 
         Write(tidy);
        return SettingsChange.Effect(before, tidy);

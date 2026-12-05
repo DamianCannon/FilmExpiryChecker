@@ -192,7 +192,7 @@ else
         get
         {
             var c = Current.Load().Cinemas;
-            string From(string t) => t is "00:00" or "" ? "any time" : $"from {t}";
+            string From(string t) => CinemaPlan.Tidy(t) is "00:00" ? "any time" : $"from {CinemaPlan.Tidy(t)}";
             return $"weekdays {From(c.WeekdaysFrom)}, weekends {From(c.WeekendsFrom)}";
         }
     }

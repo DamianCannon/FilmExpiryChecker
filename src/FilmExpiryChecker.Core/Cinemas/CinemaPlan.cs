@@ -57,7 +57,13 @@ public static class CinemaPlan
             .ToList();
     }
 
-    /// <summary>"19:00" → 19:00; anything unreadable counts as any time, never as never.</summary>
-    private static TimeOnly Parse(string time) =>
-        TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : TimeOnly.MinValue;
+    /// <summary>
+    /// "19:00" → 19:00; anything unreadable counts as any time, never as never. Seconds are allowed: the app window's
+    /// time box gives "19:00:00", and that once made every time count as any time.
+    /// </summary>
+    public static TimeOnly Parse(string time) =>
+        TimeOnly.TryParseExact(time?.Trim(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : TimeOnly.MinValue;
+
+    /// <summary>"19:00:00" → "19:00": a time as it's saved and shown; one that can't be read is "00:00", any time.</summary>
+    public static string Tidy(string time) => Parse(time).ToString("HH:mm", CultureInfo.InvariantCulture);
 }
