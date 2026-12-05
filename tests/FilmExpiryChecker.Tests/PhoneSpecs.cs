@@ -96,6 +96,44 @@ public sealed class PhoneSpecs : IDisposable
         return await Send(app, "POST", $"/phone/{action}", form: form, cookie: cookie);
     }
 
+    // ── The filter panel (#134) ────────────────────────────────────────────────
+
+    private static async Task<Answer> ApplyFilters(TestApp app, params (string Name, string Value)[] fields)
+    {
+        var (_, cookie, field, token) = await Open(app);
+        var form = fields.ToDictionary(f => f.Name, f => f.Value);
+        form[field] = token;
+        return await Send(app, "POST", "/phone/filters", form: form, cookie: cookie);
+    }
+
+    [Fact]
+    public async Task Pinned_only_is_applied_with_show_along_with_the_other_choices()
+    {
+        using var app = App();
+
+        await ApplyFilters(app, ("service", ""), ("minutes", "120"), ("score", "7.0"), ("pinned", "on"));
+        var ticked = SettingsStore.Load(Data.SettingsFile).Display;
+        var page = (await Send(app, "GET", "/phone")).Body;
+        await ApplyFilters(app, ("service", ""), ("minutes", "120"), ("score", "7.0"));
+        var unticked = SettingsStore.Load(Data.SettingsFile).Display;
+
+        Assert.Equal((7.0, 120, true, true, false),
+            (ticked.DiscoverMinScore, ticked.DiscoverMaxMinutes, ticked.DiscoverPinnedOnly,
+             Regex.IsMatch(page, @"<input[^>]*id=""phone-pinned""[^>]*checked"), unticked.DiscoverPinnedOnly));
+    }
+
+    [Fact]
+    public async Task Pinned_only_is_part_of_the_filters_form_not_a_form_of_its_own()
+    {
+        using var app = App();
+
+        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await Send(app, "GET", "/phone")).Body);
+        var pinned = page.QuerySelector("#phone-pinned")!;
+
+        Assert.Equal(("checkbox", "pinned", "filters", null),
+            (pinned.GetAttribute("type"), pinned.GetAttribute("name"), pinned.GetAttribute("form"), pinned.Closest("form")?.GetAttribute("action")));
+    }
+
     // ── Services unticked since the last refresh (#131) ────────────────────────
 
     [Fact]

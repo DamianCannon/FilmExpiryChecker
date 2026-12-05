@@ -31,7 +31,7 @@ else
 {
     <div class="discover-filters">
         <label>Service
-            <select id="discover-service" @bind="_service" @bind:after="FiltersChanged">
+            <select id="discover-service" @bind="_service" @bind:after="ServiceChanged">
                 <option value="">All your services</option>
                 @foreach (var (id, name) in _view.Services)
                 {
@@ -40,7 +40,7 @@ else
             </select>
         </label>
         <label>Longest
-            <select id="discover-minutes" @bind="_minutes" @bind:after="FiltersChanged">
+            <select id="discover-minutes" @bind="_minutes" @bind:after="MinutesChanged">
                 <option value="">Any length</option>
                 @foreach (var m in MinuteChoices)
                 {
@@ -49,7 +49,7 @@ else
             </select>
         </label>
         <label>Lowest score
-            <select id="discover-score" @bind="_score" @bind:after="FiltersChanged">
+            <select id="discover-score" @bind="_score" @bind:after="ScoreChanged">
                 <option value="">Any score</option>
                 @foreach (var s in ScoreChoices)
                 {
@@ -206,59 +206,59 @@ else
 
     protected override void OnInitialized()
     {
-        var display = Current.Load().Display;
-        _service = display.DiscoverService?.ToString(CultureInfo.InvariantCulture) ?? "";
-        _minutes = display.DiscoverMaxMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
-        _score = display.DiscoverMinScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
-        _pinnedOnly = display.DiscoverPinnedOnly;
-        _shorts = !display.DiscoverHideShorts;
-        _features = !display.DiscoverHideFeatures;
-        if (!_shorts && !_features) _shorts = _features = true;   // a settings file edited by hand
         Reload();
         Latest.Changed += OnChanged;
         Current.Changed += OnChanged;
         Actions.Changed += OnChanged;   // a change made on the phone (#113)
     }
 
-    private DiscoverFilters Filters()
-    {
-        int? service = int.TryParse(_service, CultureInfo.InvariantCulture, out var s) ? s : null;
-        // A remembered service that's no longer one of yours is All.
-        if (service is { } id && _view.Services.All(x => x.PackageId != id))
-        {
-            service = null;
-            _service = "";
-        }
-        return new DiscoverFilters(
-            service,
-            int.TryParse(_minutes, CultureInfo.InvariantCulture, out var m) ? m : null,
-            double.TryParse(_score, CultureInfo.InvariantCulture, out var sc) ? sc : null,
-            _pinnedOnly,
-            _shorts,
-            _features);
-    }
-
+    /// <summary>
+    /// The cards, and the filters as remembered: the phone's too (#134), since both pages share them. The rules (a
+    /// service no longer yours is All; SP and LP never both off) are <see cref="DiscoverChoices"/>'s, as on the phone.
+    /// </summary>
     private void Reload()
     {
         _view = Source.Load();
-        _shown = DiscoverList.Filter(_view.Cards, Filters());
+        Show(DiscoverChoices.From(Current.Load().Display, _view.Services));
     }
 
-    private void FiltersChanged()
+    private void Show(DiscoverFilters filters)
     {
-        var filters = Filters();
+        _service = filters.Service?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _minutes = filters.MaxMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _score = filters.MinScore?.ToString("0.0", CultureInfo.InvariantCulture) ?? "";
+        _pinnedOnly = filters.PinnedOnly;
+        _shorts = filters.Shorts;
+        _features = filters.Features;
         _shown = DiscoverList.Filter(_view.Cards, filters);
-        _showing = PageSize;
-        Current.Remember(d =>
-        {
-            d.DiscoverService = filters.Service;
-            d.DiscoverMaxMinutes = filters.MaxMinutes;
-            d.DiscoverMinScore = filters.MinScore;
-            d.DiscoverPinnedOnly = filters.PinnedOnly;
-            d.DiscoverHideShorts = !filters.Shorts;
-            d.DiscoverHideFeatures = !filters.Features;
-        });
     }
+
+    /// <summary>
+    /// Changes one filter, on the filters as saved now, under the settings file's lock (#134): a filter changed on the
+    /// phone since this page last looked stays as the phone left it.
+    /// </summary>
+    private void Change(Func<DiscoverFilters, DiscoverFilters> change)
+    {
+        var services = _view.Services;
+        Current.Remember(d => DiscoverChoices.Remember(d, change(DiscoverChoices.From(d, services))));
+        Show(DiscoverChoices.From(Current.Load().Display, services));
+        _showing = PageSize;
+    }
+
+    private void ServiceChanged() =>
+        Change(f => f with { Service = int.TryParse(_service, CultureInfo.InvariantCulture, out var s) ? s : null });
+
+    private void MinutesChanged() =>
+        Change(f => f with { MaxMinutes = int.TryParse(_minutes, CultureInfo.InvariantCulture, out var m) ? m : null });
+
+    private void ScoreChanged() =>
+        Change(f => f with { MinScore = double.TryParse(_score, CultureInfo.InvariantCulture, out var s) ? s : null });
+
+    private void ToggleShorts() => Change(f => DiscoverChoices.Toggle(f, "sp"));
+
+    private void ToggleFeatures() => Change(f => DiscoverChoices.Toggle(f, "lp"));
+
+    private void TogglePinned() => Change(f => DiscoverChoices.Toggle(f, "pinned"));
 
     /// <summary>
     /// The share of the films listed, out of those Letterboxd can be asked about, whose page has been read, rounded down so
@@ -293,25 +293,6 @@ else
         Reload();
     }
 
-    private void ToggleShorts()
-    {
-        if (_shorts && !_features) return;   // the last one lit stays lit
-        _shorts = !_shorts;
-        FiltersChanged();
-    }
-
-    private void ToggleFeatures()
-    {
-        if (_features && !_shorts) return;
-        _features = !_features;
-        FiltersChanged();
-    }
-
-    private void TogglePinned()
-    {
-        _pinnedOnly = !_pinnedOnly;
-        FiltersChanged();
-    }
 
     private void BringBack(string id)
     {

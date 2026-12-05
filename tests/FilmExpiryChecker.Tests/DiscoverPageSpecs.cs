@@ -642,6 +642,25 @@ public sealed class DiscoverPageSpecs : IDisposable
         page.WaitForAssertion(() => Assert.Equal(("Netflix only Prime only", "Netflix only"), (before, string.Join(" ", Titles(page)))));
     }
 
+    // ── Filters shared with the phone (#134) ───────────────────────────────────
+
+    [Fact]
+    public void A_filter_changed_on_the_desktop_leaves_one_the_phone_changed_since_the_page_opened()
+    {
+        SaveCatalogue(Film("tm1", "Heat", services: [8, 9]));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        var services = context.Services.GetRequiredService<DiscoverSource>().Load().Services;
+        // The phone turns SP off, as its toggle does.
+        _current.Remember(d => DiscoverChoices.Remember(d, DiscoverChoices.Toggle(DiscoverChoices.From(d, services), "sp")));
+        page.Find("#discover-service").Change("9");
+
+        var display = _current.Load().Display;
+        Assert.Equal((true, 9, "false"),
+            (display.DiscoverHideShorts, display.DiscoverService, page.Find("#discover-sp").GetAttribute("aria-pressed")));
+    }
+
     // ── The heading and the count (owner's review of #113) ─────────────────────
 
     [Fact]

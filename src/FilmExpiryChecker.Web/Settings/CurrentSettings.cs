@@ -33,16 +33,22 @@ public sealed class CurrentSettings(DataFolder data)
     private Read Current()
     {
         var file = new FileInfo(data.SettingsFile);
-        var stamp = file.Exists ? (file.LastWriteTimeUtc, file.Length) : (DateTime.MinValue, -1L);
+        // The file's lock before our own, as Save takes them (#134), so the two can never wait on each other.
+        lock (FileLocks.For(data.SettingsFile))
         lock (_gate)
         {
+            var stamp = file.Exists ? (file.LastWriteTimeUtc, file.Length) : (DateTime.MinValue, -1L);
             if (_read is { } read && read.Stamp == stamp) return read;
             var settings = SettingsStore.Load(data.SettingsFile);
             return _read = new Read(stamp, JsonSerializer.Serialize(settings, Copy), SettingsStore.Problem(data.SettingsFile));
         }
     }
 
-    /// <summary>Saves the settings and says what that means for the results.</summary>
+    /// <summary>
+    /// Saves the settings and says what that means for the results. How the pages were left (<c>Display</c>) is kept as
+    /// saved, read under the lock (#134): it changes only through <see cref="Remember"/>, so a filter changed on the
+    /// phone while Settings is open isn't lost.
+    /// </summary>
     public SettingsEffect Save(AppSettings settings)
     {
         SettingsEffect effect;
@@ -57,6 +63,7 @@ public sealed class CurrentSettings(DataFolder data)
         var tidy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings, Copy), Copy)!;
         tidy.Letterboxd.Username = tidy.Letterboxd.Username.Trim();
         tidy.JustWatch.MyServices = tidy.JustWatch.MyServices.Distinct().ToList();
+        tidy.Display = before.Display;
 
         Write(tidy);
        return SettingsChange.Effect(before, tidy);

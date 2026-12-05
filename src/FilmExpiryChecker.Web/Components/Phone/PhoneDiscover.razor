@@ -46,8 +46,10 @@
         .panel select, .panel button { font-size: 15px; width: 100%; min-height: 2.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); padding: 0 0.5rem; }
         .panel .service { grid-column: 1 / -1; }
         .panel .apply { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 700; }
-        .panel .toggle { font-weight: 600; }
-        .panel .toggle--on { background: var(--teal-light); border-color: var(--teal); color: var(--teal-dark); }
+        .panel .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.6rem; font-size: 15px; font-weight: 600;
+                        border: 1px solid var(--line); border-radius: 8px; }
+        .panel .check input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--teal); }
+        .panel .check:has(input:checked) { background: var(--teal-light); border-color: var(--teal); color: var(--teal-dark); }
         .seg { display: inline-flex; gap: 3px; }
         .seg button { font-weight: 700; font-size: 15px; width: 2.75rem; height: 2.75rem; border: 1px solid var(--line); background: var(--paper); }
         .seg form:first-child button { border-radius: 8px 0 0 8px; }
@@ -152,7 +154,10 @@
                                 <option value="@s.ToString("0.0", CultureInfo.InvariantCulture)" selected="@(Filters.MinScore == s)">@s.ToString("0.0", CultureInfo.InvariantCulture)+</option>
                             }
                         </select>
-                        @Toggle("pinned", "📌 Pinned only", Filters.PinnedOnly, "Only the films you've pinned")
+                        @* Part of the filters form (#134), so it's applied with Show along with the choices above it. *@
+                        <label class="check" title="Only the films you've pinned">
+                            <input type="checkbox" id="phone-pinned" name="pinned" value="on" form="filters" checked="@Filters.PinnedOnly" />📌 Pinned only
+                        </label>
                         <button class="apply" type="submit" form="filters">Show</button>
                     </div>
                 </details>
