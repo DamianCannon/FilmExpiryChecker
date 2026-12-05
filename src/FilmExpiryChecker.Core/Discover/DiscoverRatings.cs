@@ -16,9 +16,22 @@ namespace FilmExpiryChecker.Discover;
 /// No page was found by IMDb ID as well as by TMDb ID. A film with no page by TMDb ID alone, from before Letterboxd was
 /// also asked by IMDb ID, is asked again at once.
 /// </param>
+/// <param name="CheckedAt">
+/// When a page read was last checked again (#132) and Letterboxd had no page any more: the old facts are kept, and the
+/// film waits its full age again from then. Null: checked when read.
+/// </param>
+/// <param name="FailedAt">When reading a page already read last failed (#132): the old facts are kept, asked again a day later.</param>
 public sealed record LetterboxdFacts(
     DateTimeOffset ReadAt, string? Slug = null, double? Rating = null, int? Ratings = null, string? TmdbId = null,
-    string? TrailerId = null, bool NoPage = false, bool Failed = false, bool AskedByImdb = false);
+    string? TrailerId = null, bool NoPage = false, bool Failed = false, bool AskedByImdb = false,
+    DateTimeOffset? CheckedAt = null, DateTimeOffset? FailedAt = null)
+{
+    /// <summary>A page was read: the facts have a rating (or too few ratings for one), a link and maybe a trailer.</summary>
+    public bool HasPage => Slug is not null && !NoPage && !Failed;
+
+    /// <summary>When Letterboxd last answered about the film.</summary>
+    public DateTimeOffset LastChecked => CheckedAt is { } at && at > ReadAt ? at : ReadAt;
+}
 
 /// <summary>Keeps each Discover film's <see cref="LetterboxdFacts"/>, by JustWatch ID.</summary>
 public sealed class LetterboxdFactsStore(DataFolder data, ILogger? log = null)
@@ -34,6 +47,26 @@ public static class RatingQueue
 {
     public static readonly TimeSpan NoPageAskedAgainAfter = TimeSpan.FromDays(30);
     public static readonly TimeSpan FailedAskedAgainAfter = TimeSpan.FromDays(1);
+
+    /// <summary>A page read is read again after this for a film from this year or last (#132): its average still moves…</summary>
+    public static readonly TimeSpan RecentReadAgainAfter = TimeSpan.FromDays(30);
+
+    /// <summary>…and after this for an older film (or one with no year).</summary>
+    public static readonly TimeSpan OlderReadAgainAfter = TimeSpan.FromDays(180);
+
+    /// <summary>How long a page read stays fresh: by the film's year against this year where the PC is.</summary>
+    public static TimeSpan ReadAgainAfter(CatalogueFilm film, DateTimeOffset now, TimeZoneInfo zone) =>
+        film.Year is { } year && year >= TimeZoneInfo.ConvertTime(now, zone).Year - 1 ? RecentReadAgainAfter : OlderReadAgainAfter;
+
+    /// <summary>
+    /// Whether a page read is due to be read again (#132): it's older than its age, and no re-read failed in the last
+    /// day. Its facts stay on the card meanwhile.
+    /// </summary>
+    public static bool IsStale(CatalogueFilm film, IReadOnlyDictionary<string, LetterboxdFacts> known, DateTimeOffset now, TimeZoneInfo zone) =>
+        known.TryGetValue(film.Id, out var facts)
+        && facts.HasPage
+        && now - facts.LastChecked >= ReadAgainAfter(film, now, zone)
+        && !(facts.FailedAt is { } failed && now - failed < FailedAskedAgainAfter);
 
     /// <summary>Whether Letterboxd can be asked for the film's page at all: it goes by TMDb or IMDb ID.</summary>
     public static bool CanAsk(CatalogueFilm film) => int.TryParse(film.TmdbId, out _) || !string.IsNullOrEmpty(film.ImdbId);
@@ -52,18 +85,31 @@ public static class RatingQueue
         IsAnswered(film, known, now)
         || (known.TryGetValue(film.Id, out var facts) && facts.Failed && now - facts.ReadAt < FailedAskedAgainAfter);
 
-    /// <summary>The next films to read, highest IMDb score first (most votes breaking a tie), at most <paramref name="size"/>.</summary>
+    /// <summary>
+    /// The next films to read, at most <paramref name="size"/>: those still unread first, highest IMDb score first (most
+    /// votes breaking a tie); then, with room left, pages read long enough ago to read again (#132), the longest ago first.
+    /// </summary>
+    /// <param name="zone">Where the PC is, for this year: UTC if not given.</param>
     public static List<CatalogueFilm> Next(IEnumerable<CatalogueFilm> stillToSee, IReadOnlyDictionary<string, LetterboxdFacts> known,
-        DateTimeOffset now, int size) =>
-        stillToSee.Where(CanAsk)
+        DateTimeOffset now, int size, TimeZoneInfo? zone = null)
+    {
+        var askable = stillToSee.Where(CanAsk).ToList();
+        var unread = askable
             .Where(f => !IsWaiting(f, known, now))
             .OrderByDescending(f => f.ImdbScore ?? 0)
             .ThenByDescending(f => f.ImdbVotes ?? 0)
-            .ThenBy(f => f.Id, StringComparer.Ordinal)
-            .Take(Math.Max(size, 0))
-            .ToList();
+            .ThenBy(f => f.Id, StringComparer.Ordinal);
+        var stale = askable
+            .Where(f => IsStale(f, known, now, zone ?? TimeZoneInfo.Utc))
+            .OrderBy(f => known[f.Id].LastChecked)
+            .ThenBy(f => f.Id, StringComparer.Ordinal);
+        return unread.Concat(stale).Take(Math.Max(size, 0)).ToList();
+    }
 
-    /// <summary>How far through all the films still to see the reading has got: "450 of 1,572".</summary>
+    /// <summary>
+    /// How far through all the films still to see the reading has got: "450 of 1,572". A page read once counts, however
+    /// old (#132), so reading pages again never makes it go backwards.
+    /// </summary>
     public static (int Done, int Total) Progress(IEnumerable<CatalogueFilm> stillToSee, IReadOnlyDictionary<string, LetterboxdFacts> known,
         DateTimeOffset now)
     {
@@ -92,7 +138,7 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
         var stillToSee = StillToSee.In(data);
         var store = new LetterboxdFactsStore(data, _log);
         var known = store.Load();
-        var batch = RatingQueue.Next(stillToSee, known, time.GetUtcNow(), size);
+        var batch = RatingQueue.Next(stillToSee, known, time.GetUtcNow(), size, time.LocalTimeZone);
         var (done, total) = RatingQueue.Progress(stillToSee, known, time.GetUtcNow());
         if (batch.Count == 0) return new RatingBatch(0, 0, 0, false, done, total);
 
@@ -117,9 +163,11 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                     askedByImdb = true;
                 }
                 var now = time.GetUtcNow();
+                // A page read before, being read again (#132): what it said stays unless the page is read anew.
+                var before = known.GetValueOrDefault(film.Id) is { HasPage: true } had ? had : null;
                 if (!page.Answered)
                 {
-                    known[film.Id] = new LetterboxdFacts(now, Failed: true);
+                    known[film.Id] = before is not null ? before with { FailedAt = now } : new LetterboxdFacts(now, Failed: true);
                     failed++;
                     failedInARow++;
                     continue;
@@ -129,7 +177,9 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                 // no film's own name and address on it, that's no page too.
                 if (page.NotFound || page.Slug is null)
                 {
-                    known[film.Id] = new LetterboxdFacts(now, NoPage: true, AskedByImdb: askedByImdb);
+                    known[film.Id] = before is not null
+                        ? before with { CheckedAt = now, FailedAt = null }
+                        : new LetterboxdFacts(now, NoPage: true, AskedByImdb: askedByImdb);
                     noPage++;
                 }
                 else
@@ -138,7 +188,9 @@ public sealed class DiscoverRatings(LetterboxdScraper scraper, DataFolder data, 
                     if (page.Slug is not null) pages?.Set(page.Slug, page.ImdbId, page.Rating, page.Ratings, now);
                     read++;
                 }
-                progress?.Report(new RunProgress(RunStep.ReadingDiscoverRatings, ++done, total));
+                // Read again, it was already counted: the count is of films read at least once.
+                if (before is null) done++;
+                progress?.Report(new RunProgress(RunStep.ReadingDiscoverRatings, done, total));
             }
         }
         finally
