@@ -101,7 +101,8 @@
         .links a.watch::before { content: "🎞\FE0E"; display: inline-block; margin-right: 0.25rem; }
         .links a.trailer::before { content: "▶\FE0E"; display: inline-block; margin-right: 0.25rem; }
         .links .leaving { color: var(--state-leaving-ink); background: var(--state-leaving-tint); border-radius: 4px; padding: 0.05rem 0.35rem; font-weight: 600; text-decoration: none; }
-        .tag--watchlist { color: var(--state-watchlist-ink); background: var(--state-watchlist-tint); border-radius: 4px; padding: 0 0.35rem; font-weight: 600; }
+        /* The watchlist's gold, as its edge: a star before the title, apart but quiet. An icon, so 3:1 (it's 3.25). */
+        .on-watchlist .icon.star { color: var(--state-watchlist); margin-right: 0.25rem; }
         .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
         /* Under the poster, the whole width: genres, then the synopsis in two lines, opened to read it all. */
@@ -215,6 +216,11 @@
                         <div class="poster" aria-hidden="true"></div>
                     }
                     <h2>
+                        @* On your watchlist: a gold star before the title (owner's review), said in words to screen readers. *@
+                        @if (card.OnWatchlist)
+                        {
+                            <span class="on-watchlist" title="On your watchlist"><span class="icon star" aria-hidden="true">★</span><span class="visually-hidden">On your watchlist: </span></span>
+                        }
                         <a href="@card.WatchUrl" target="_blank" rel="noopener">@card.Film.Title</a>
                         @if (card.Film.Year is { } year)
                         {
@@ -242,10 +248,6 @@
                             <span class="rating rating-imdb">IMDb @Score(card.Film.ImdbScore)</span>
                         }
                         <a class="rating rating-letterboxd" href="@card.LetterboxdUrl" target="_blank" rel="noopener" aria-label="LB @Score(card.LetterboxdRating), Letterboxd">LB @Score(card.LetterboxdRating)</a>
-                        @if (card.OnWatchlist)
-                        {
-                            <span class="on-watchlist tag--watchlist">★ Watchlist</span>
-                        }
                     </p>
                     <p class="links">
                         @foreach (var service in card.Services)

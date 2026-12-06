@@ -435,7 +435,7 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
-    public async Task A_watchlist_film_has_a_gold_edge_and_says_so_in_a_tag()
+    public async Task A_watchlist_film_has_a_gold_edge_and_a_gold_star_before_its_title_said_in_words_to_screen_readers()
     {
         using var app = App();
         new RunStore(Data).Save(new SavedRun
@@ -448,14 +448,17 @@ public sealed class PhoneSpecs : IDisposable
 
         var (page, _, _, _) = await Open(app);
         var heat = Card(page.Body, "tm1");
-        var tag = heat.QuerySelector(".on-watchlist");
+        var mark = heat.QuerySelector("h2 > .on-watchlist")!;
 
-        Assert.Equal((true, "★ Watchlist", false),
-            (heat.ClassList.Contains("card--watchlist"), tag?.TextContent, tag?.ClassList.Contains("visually-hidden") ?? true));
+        // The star first in the heading, before the title; hidden from screen readers, which hear the words instead.
+        Assert.Equal((true, true, "★", "true", "On your watchlist:", false),
+            (heat.ClassList.Contains("card--watchlist"), mark == heat.QuerySelector("h2")!.FirstElementChild,
+             mark.QuerySelector(".icon.star")?.TextContent, mark.QuerySelector(".icon.star")?.GetAttribute("aria-hidden"),
+             mark.QuerySelector(".visually-hidden")?.TextContent.Trim(), heat.TextContent.Contains("Watchlist", StringComparison.Ordinal)));
     }
 
     [Fact]
-    public async Task A_watchlist_film_that_is_leaving_has_the_red_edge_and_still_the_watchlist_tag()
+    public async Task A_watchlist_film_that_is_leaving_has_the_red_edge_and_still_the_star()
     {
         using var app = App();
         var catalogue = new CatalogueStore(Data).Load();
@@ -471,7 +474,7 @@ public sealed class PhoneSpecs : IDisposable
 
         var card = Parse((await Send(app, "GET", "/phone")).Body).QuerySelector("#film-tm1")!;
 
-        Assert.Equal((true, "★ Watchlist"), (card.ClassList.Contains("card--leaving"), card.QuerySelector(".on-watchlist")?.TextContent));
+        Assert.Equal((true, "★"), (card.ClassList.Contains("card--leaving"), card.QuerySelector("h2 > .on-watchlist .star")?.TextContent));
     }
 
     [Fact]

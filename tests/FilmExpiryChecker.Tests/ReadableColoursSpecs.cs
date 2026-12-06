@@ -115,7 +115,10 @@ public sealed class ReadableColoursSpecs : IDisposable
     {
         var pairs = TextOn(Rules(css)).ToList();
         Assert.True(pairs.Count >= atLeast, $"only {pairs.Count} text colours found: the stylesheet wasn't read");
-        var unreadable = pairs.Where(p => Contrast(p.Text, p.Background) < Enough)
+        // An icon (class "icon": hidden from screen readers, its meaning given in words) is a graphic, not text: 3:1
+        // (WCAG 1.4.11), as the edges are. Everything else is text: 4.5:1.
+        static double Needs(string selector) => selector.Contains(".icon", StringComparison.Ordinal) ? 3.0 : Enough;
+        var unreadable = pairs.Where(p => Contrast(p.Text, p.Background) < Needs(p.Selector))
             .Select(p => $"{p.Selector}: {p.Text} on {p.Background} is {Contrast(p.Text, p.Background):0.00}:1").ToList();
         Assert.Empty(unreadable);
     }
@@ -208,6 +211,17 @@ public sealed class ReadableColoursSpecs : IDisposable
         Assert.Contains(Palette.RootRule(), css);
         Assert.Equal(Palette.Colours.Count, declared);   // the palette's own, and no others
         AssertReadable(css, atLeast: 10);
+    }
+
+    [Fact]
+    public async Task The_phones_watchlist_star_is_an_icon_in_the_watchlist_gold_at_3_to_1_or_more()
+    {
+        var (_, css) = await PhoneAsync();
+
+        var star = Rules(css).Single(r => r.Selector.Contains(".icon.star", StringComparison.Ordinal));
+
+        Assert.Equal(Palette.Hex("state-watchlist"), star.Text);
+        Assert.True(Contrast(star.Text!, "#ffffff") >= 3, $"{Contrast(star.Text!, "#ffffff"):0.00}:1");
     }
 
     [Fact]
