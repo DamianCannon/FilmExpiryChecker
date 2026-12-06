@@ -13,7 +13,7 @@ public sealed class SharedStylesSpecs
     /// <summary>The classes the pages share, as their rules start: <c>.notice--warn {</c>, <c>.button:disabled {</c>…</summary>
     private static readonly string[] Shared = ["notice", "notice--ok", "notice--warn", "notice--error", "hint", "button", "button--plain", "button--small", "count", "urgent", "order",
         // The bar at the top of each page, and the controls in it (#142): one look, defined once.
-        "page-bar", "page-head", "page-note", "stat", "stat-group", "bar-end", "toggle", "toggle--on", "toggle--square", "toggle-group"];
+        "page-bar", "page-row", "page-note", "stat", "stat-group", "bar-end", "toggle", "toggle--on", "toggle--square", "toggle-group", "control-group"];
 
     private static async Task<(string App, string Scoped)> StylesheetsAsync(HttpClient client)
     {

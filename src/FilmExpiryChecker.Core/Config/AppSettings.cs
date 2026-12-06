@@ -103,6 +103,9 @@ public class DisplaySettings
     /// <summary>Discover shows only the pinned films (#122).</summary>
     public bool DiscoverPinnedOnly { get; set; }
 
+    /// <summary>Discover shows only the films leaving one of your services within the "leaving soon" days (#144).</summary>
+    public bool DiscoverLeavingOnly { get; set; }
+
     /// <summary>Discover's SP and LP toggles (#123), stored as "hidden" so both start lit. Never both true.</summary>
     public bool DiscoverHideShorts { get; set; }
 

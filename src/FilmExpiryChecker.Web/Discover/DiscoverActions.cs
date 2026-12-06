@@ -66,11 +66,22 @@ public static class DiscoverChoices
     public const string AllServices = "All services";
     public const string AnyLength = "Any length";
     public const string AnyScore = "Any score";
-    public const string PinnedOnly = "📌 Pinned only";
+    // Short, as the owner asked (#144): the toggle's title says it shows only those films.
+    public const string PinnedOnly = "📌 Pinned";
+    public const string LeavingOnly = "⏳ Leaving";
     public const string NotNow = "Not now";
     public const string Never = "Never";
     public const string NothingPinned = "Nothing pinned yet. Tap or click a film's score to pin it to the top.";
     public const string NoneMatch = "No films match these filters.";
+    public const string NothingLeaving = "Nothing on your services is leaving soon.";
+
+    /// <summary>
+    /// Why no film shows: nothing pinned, nothing leaving, or the filters together (#144). The same on both pages.
+    /// </summary>
+    public static string WhyNone(DiscoverFilters filters, IReadOnlyList<DiscoverCard> cards) =>
+        filters.PinnedOnly && !cards.Any(c => c.Pinned) ? NothingPinned
+        : filters.LeavingOnly && !cards.Any(c => c.LeavingSoon) ? NothingLeaving
+        : NoneMatch;
 
     /// <summary>"Up to 2h 00m": a "Longest" choice.</summary>
     public static string MinutesLabel(int minutes) => $"Up to {DiscoverList.Length(minutes)}";
@@ -94,7 +105,8 @@ public static class DiscoverChoices
         var shorts = !display.DiscoverHideShorts;
         var features = !display.DiscoverHideFeatures;
         if (!shorts && !features) shorts = features = true;
-        return new DiscoverFilters(service, display.DiscoverMaxMinutes, display.DiscoverMinScore, display.DiscoverPinnedOnly, shorts, features);
+        return new DiscoverFilters(service, display.DiscoverMaxMinutes, display.DiscoverMinScore, display.DiscoverPinnedOnly, shorts, features,
+            display.DiscoverLeavingOnly);
     }
 
     /// <summary>Remembers <paramref name="filters"/> as Discover's, on the desktop and the phone alike.</summary>
@@ -104,16 +116,18 @@ public static class DiscoverChoices
         display.DiscoverMaxMinutes = filters.MaxMinutes;
         display.DiscoverMinScore = filters.MinScore;
         display.DiscoverPinnedOnly = filters.PinnedOnly;
+        display.DiscoverLeavingOnly = filters.LeavingOnly;
         display.DiscoverHideShorts = !filters.Shorts;
         display.DiscoverHideFeatures = !filters.Features;
     }
 
-    /// <summary>SP or LP turned over, unless it's the only one lit (#123), which stays lit.</summary>
+    /// <summary>SP, LP, Pinned or Leaving turned over; the last of SP and LP lit stays lit (#123).</summary>
     public static DiscoverFilters Toggle(DiscoverFilters filters, string which) => which switch
     {
         "sp" when !(filters.Shorts && !filters.Features) => filters with { Shorts = !filters.Shorts },
         "lp" when !(filters.Features && !filters.Shorts) => filters with { Features = !filters.Features },
         "pinned" => filters with { PinnedOnly = !filters.PinnedOnly },
+        "leaving" => filters with { LeavingOnly = !filters.LeavingOnly },
         _ => filters,
     };
 }
