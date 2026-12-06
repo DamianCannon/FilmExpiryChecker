@@ -50,7 +50,7 @@
         .edge--leaving { border-color: var(--state-leaving); }
         .edge--pinned { border-color: var(--state-pinned); }
         .edge--watchlist { border-color: var(--state-watchlist); }
-        .panel .apply { background: var(--teal); border-color: var(--teal); color: var(--paper); font-weight: 700; }
+        .panel .apply { grid-column: 1 / -1; background: var(--teal); border-color: var(--teal); color: var(--paper); font-weight: 700; }   /* across, under the two checkboxes (#144) */
         .panel .check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.6rem; font-size: 15px; font-weight: 600;
                         border: 1px solid var(--line); border-radius: 8px; }
         .panel .check input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--teal); }
@@ -134,7 +134,7 @@
             <div class="bar">
                 <details class="filters">
                     <summary><span class="what">@Summary</span><span class="chev" aria-hidden="true">▾</span></summary>
-                    @* The selects, Pinned only and Show belong to the filters form by its id; the words are the desktop's too (#135). *@
+                    @* The selects, Pinned, Leaving and Show belong to the filters form by its id; the words are the desktop's too (#135, #144). *@
                     <form id="filters" method="post" action="/phone/filters">
                         <input type="hidden" name="@TokenField" value="@Token" />
                     </form>
@@ -163,6 +163,9 @@
                         @* Part of the filters form (#134), so it's applied with Show along with the choices above it. *@
                         <label class="check" title="Only the films you've pinned">
                             <input type="checkbox" id="phone-pinned" name="pinned" value="on" form="filters" checked="@Filters.PinnedOnly" />@DiscoverChoices.PinnedOnly
+                        </label>
+                        <label class="check" title="Only the films leaving one of your services soon">
+                            <input type="checkbox" id="phone-leaving" name="leaving" value="on" form="filters" checked="@Filters.LeavingOnly" />@DiscoverChoices.LeavingOnly
                         </label>
                         <button class="apply" type="submit" form="filters">Show</button>
                         <p class="key"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</p>
@@ -197,7 +200,7 @@
         }
         else if (Shown.Count == 0)
         {
-            <p class="none">@(Filters.PinnedOnly && !View.Cards.Any(c => c.Pinned) ? DiscoverChoices.NothingPinned : DiscoverChoices.NoneMatch)</p>
+            <p class="none">@DiscoverChoices.WhyNone(Filters, View.Cards)</p>
         }
         @foreach (var card in Shown.Take(Showing))
         {
@@ -339,7 +342,8 @@
         Filters.Service is { } id ? View.Services.FirstOrDefault(s => s.PackageId == id).Name ?? DiscoverChoices.AllServices : DiscoverChoices.AllServices,
         Filters.MaxMinutes is { } m ? $"≤ {DiscoverList.Length(m)}" : "any length",
         Filters.MinScore is { } s ? $"{s.ToString("0.0", CultureInfo.InvariantCulture)}+" : "any score")
-        + (Filters.PinnedOnly ? " · 📌" : "");
+        + (Filters.PinnedOnly ? " · 📌" : "")
+        + (Filters.LeavingOnly ? " · ⏳" : "");
 
     /// <summary>A button that posts one action for one film, keeping how far down the list the page was.</summary>
     private RenderFragment Post(string action, string film, string label, string css) =>

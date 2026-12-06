@@ -80,11 +80,12 @@ public sealed record DiscoverCard(
 }
 
 /// <summary>
-/// What Discover is narrowed to (#112). Each null means "any"; <paramref name="PinnedOnly"/> keeps only pinned films (#122);
+/// What Discover is narrowed to (#112). Each null means "any"; <paramref name="PinnedOnly"/> keeps only pinned films (#122),
+/// and <paramref name="LeavingOnly"/> only those leaving one of your services soon (#144);
 /// <paramref name="Shorts"/> (SP) and <paramref name="Features"/> (LP) keep films under, and from, an hour (#123).
 /// </summary>
 public sealed record DiscoverFilters(int? Service = null, int? MaxMinutes = null, double? MinScore = null, bool PinnedOnly = false,
-    bool Shorts = true, bool Features = true)
+    bool Shorts = true, bool Features = true, bool LeavingOnly = false)
 {
     /// <summary>SP is under this; LP is this or longer.</summary>
     public const int FeatureMinutes = 60;
@@ -164,6 +165,7 @@ public static class DiscoverList
             .Where(c => filters.MaxMinutes is not { } most || c.Film.Runtime is not { } minutes || minutes <= most)
             .Where(c => filters.MinScore is not { } least || c.Score >= least)
             .Where(c => !filters.PinnedOnly || c.Pinned)
+            .Where(c => !filters.LeavingOnly || c.LeavingSoon)
             .Where(c => filters.KeepsLength(c.Film.Runtime))
             .ToList();
 

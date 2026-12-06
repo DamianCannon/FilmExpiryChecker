@@ -132,6 +132,35 @@ public sealed class PhoneSpecs : IDisposable
     }
 
     [Fact]
+    public async Task Leaving_ticked_and_shown_keeps_only_films_leaving_soon_says_so_in_the_summary_and_the_desktop_sees_it()
+    {
+        using var app = App();
+        var catalogue = new CatalogueStore(Data).Load();
+        catalogue.Films.Single(f => f.Id == "tm1").Leaving[8] = new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc);
+        new CatalogueStore(Data).Save(catalogue);
+
+        await ApplyFilters(app, ("service", ""), ("leaving", "on"));
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
+
+        Assert.Equal(("film-tm1", true, true, true),
+            (string.Join(" ", page.QuerySelectorAll("article.card").Select(a => a.Id)),
+             page.QuerySelector("details.filters summary")!.TextContent.Contains('⏳'),
+             page.QuerySelector("#phone-leaving")!.HasAttribute("checked"),
+             SettingsStore.Load(Data.SettingsFile).Display.DiscoverLeavingOnly));   // what the desktop reads
+    }
+
+    [Fact]
+    public async Task The_phones_two_only_boxes_say_what_the_desktops_toggles_say()
+    {
+        using var app = App();
+
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
+
+        Assert.Equal(DiscoverPageSpecsWords.Only,
+            page.QuerySelector("#phone-pinned")!.ParentElement!.TextContent.Trim() + " | " + page.QuerySelector("#phone-leaving")!.ParentElement!.TextContent.Trim());
+    }
+
+    [Fact]
     public async Task The_filters_post_takes_a_choice_the_page_doesnt_offer_as_any()
     {
         using var app = App();

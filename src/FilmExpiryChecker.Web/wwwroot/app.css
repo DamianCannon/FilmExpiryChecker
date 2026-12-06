@@ -285,16 +285,20 @@ input:focus-visible,
     white-space: nowrap;
 }
 
-/* The bar's first line when something sits beside the note, such as a key: the note, then that at the right. */
-.page-head {
+/* A line of its own in the bar, for a page with more than fits on one (Discover, #144): its parts spaced as the bar's. */
+.page-row {
     flex-basis: 100%;
     display: flex;
-    align-items: baseline;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 0.6rem 1.5rem;
 }
 
-.page-head .page-note {
-    flex: 1;
+/* Controls kept together, so a narrow window breaks the line between groups, not inside one (#144). */
+.control-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 /* Counts kept together, spaced as the bar spaces its parts. */

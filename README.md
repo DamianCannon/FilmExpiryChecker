@@ -47,7 +47,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, whi
 - **Settings**: change your services or the "leaving soon" window and the results regroup at once, with no refresh. A new username or country needs a refresh, which it offers.
 - **History**: every refresh from this week is kept, and the last one of each earlier week (weeks start on Monday); open any of them, download it as CSV, or delete it. Reports from the old command-line version are listed there too.
 - **Discover**: every film on your services with enough IMDb votes (set in Settings) that you haven't seen, best first. The score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read.
-  - **Filters**: by service, longest running time, lowest score, short films (SP, under an hour) and features (LP), and pinned films only. They're remembered, and shared with the phone.
+  - **Filters**: by service, longest running time, lowest score, short films (SP, under an hour) and features (LP), and only the films you've pinned (📌 Pinned) or that are leaving soon (⏳ Leaving). They're remembered, and shared with the phone.
   - **Click a score to pin the film** to the top; click it again to unpin it.
   - **Not now** hides a film for a week, or until it starts leaving; **Never** hides it for good. Both lists are at the foot of the page, to bring a film back.
   - **The edge colour** says the most pressing thing about a film: red leaving soon, near-black pinned, gold on your watchlist, grey nothing. A watchlist film also says "★ Watchlist".

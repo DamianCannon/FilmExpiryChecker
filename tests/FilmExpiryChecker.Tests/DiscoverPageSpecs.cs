@@ -656,11 +656,11 @@ public sealed class DiscoverPageSpecs : IDisposable
         using var context = Context();
         var page = context.Render<DiscoverPage>();
 
-        Assert.Equal((DiscoverPageSpecsWords.Minutes, DiscoverPageSpecsWords.Scores, DiscoverPageSpecsWords.Actions, "📌 Pinned only"),
+        Assert.Equal((DiscoverPageSpecsWords.Minutes, DiscoverPageSpecsWords.Scores, DiscoverPageSpecsWords.Actions, DiscoverPageSpecsWords.Only),
             (string.Join(" | ", page.FindAll("#discover-minutes option").Select(o => o.TextContent)),
              string.Join(" | ", page.FindAll("#discover-score option").Select(o => o.TextContent)),
              string.Join(" | ", Card(page, "tm1").QuerySelectorAll(".card-actions button").Select(b => b.TextContent)),
-             page.Find("#discover-pinned").TextContent));
+             page.Find("#discover-pinned").TextContent + " | " + page.Find("#discover-leaving").TextContent));
     }
 
     [Fact]
@@ -725,6 +725,47 @@ public sealed class DiscoverPageSpecs : IDisposable
         var synopsis = Card(context.Render<DiscoverPage>(), "tm1").QuerySelector("details.synopsis")!;
 
         Assert.Equal((film.Synopsis, film.Synopsis), (synopsis.QuerySelector("summary")!.TextContent, synopsis.QuerySelector("p")!.TextContent));
+    }
+
+    // ── Leaving soon only (#144) ───────────────────────────────────────────────
+
+    private static CatalogueFilm Leaving(string id, string title)
+    {
+        var film = Film(id, title);
+        film.Leaving[8] = new DateTime(2026, 12, 12, 0, 0, 0, DateTimeKind.Utc);   // 9 days from Now, within 14
+        return film;
+    }
+
+    [Fact]
+    public void Leaving_keeps_only_the_films_leaving_soon_works_with_pinned_and_is_remembered_for_the_phone()
+    {
+        SaveCatalogue(Leaving("tm1", "Leaving pinned"), Leaving("tm2", "Leaving"), Film("tm3", "Staying pinned"), Film("tm4", "Staying"));
+        new PinnedFilmStore(_data).Pin(Film("tm1", "Leaving pinned"), Now);
+        new PinnedFilmStore(_data).Pin(Film("tm3", "Staying pinned"), Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        page.Find("#discover-leaving").Click();
+        var leaving = string.Join(" ", Titles(page).Order());
+        page.Find("#discover-pinned").Click();
+        var both = string.Join(" ", Titles(page));
+        var services = context.Services.GetRequiredService<DiscoverSource>().Load().Services;
+
+        Assert.Equal(("Leaving Leaving pinned", "Leaving pinned", "true", true),
+            (leaving, both, page.Find("#discover-leaving").GetAttribute("aria-pressed"),
+             DiscoverChoices.From(_current.Load().Display, services).LeavingOnly));   // what the phone reads
+    }
+
+    [Fact]
+    public void With_nothing_leaving_soon_the_page_says_so()
+    {
+        SaveCatalogue(Film("tm1", "Staying"));
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+        page.Find("#discover-leaving").Click();
+
+        Assert.Equal("Nothing on your services is leaving soon.", page.Find(".discover-none").TextContent);
     }
 
     // ── Filters shared with the phone (#134) ───────────────────────────────────
@@ -906,4 +947,5 @@ internal static class DiscoverPageSpecsWords
     public const string Minutes = "Any length | Up to 1h 30m | Up to 1h 40m | Up to 2h 00m | Up to 2h 30m";
     public const string Scores = "Any score | 6.0+ | 6.5+ | 7.0+ | 7.5+ | 8.0+";
     public const string Actions = "Not now | Never";
+    public const string Only = "📌 Pinned | ⏳ Leaving";
 }

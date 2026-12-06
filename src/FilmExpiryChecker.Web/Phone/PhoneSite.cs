@@ -182,6 +182,7 @@ public static class PhoneSite
                         MinScore = double.TryParse(form["score"], CultureInfo.InvariantCulture, out var sc) && DiscoverChoices.ScoreChoices.Contains(sc) ? sc : null,
                         // A checkbox in the same form (#134): sent only when ticked.
                         PinnedOnly = form["pinned"].Count > 0,
+                        LeavingOnly = form["leaving"].Count > 0,   // the same, for Leaving (#144)
                     });
                 });
                 id = "";
