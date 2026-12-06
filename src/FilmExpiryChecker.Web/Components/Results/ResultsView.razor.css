@@ -1,19 +1,5 @@
 /* The colours and layout of the report the command line has always written. */
 
-.summary {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 0.9rem 1.25rem;
-    margin-bottom: 1.75rem;
-    font-size: 13px;
-    /* A row, so the sort choice sits at the right (#75). */
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-}
-
 h2 {
     font-size: 16px;
     margin: 2rem 0 0.5rem;
@@ -113,7 +99,7 @@ th.rating abbr { text-decoration: none; }
 .badge.in-cinemas { background: var(--teal); color: var(--paper); text-decoration: none; }
 
 /* Find, and the folding groups (#90). */
-.filter input { margin-left: 0.4rem; font: inherit; padding: 0.25rem 0.5rem; border: 1px solid var(--state-plain); border-radius: 4px; width: 12rem; }
+.filter input { width: 12rem; }
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary:focus-visible h2 { outline: 2px solid var(--ink); outline-offset: 2px; }

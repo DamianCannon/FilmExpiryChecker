@@ -16,7 +16,13 @@
 
 <NavigationLock OnBeforeInternalNavigation="OnLeaving" />
 
-<h1>Settings</h1>
+@* The page's name is the tab's: the heading is for screen readers and focus (#142), as on Results. *@
+<h1 class="visually-hidden">Settings</h1>
+
+@* The bar, as on every page (#142): what Settings holds, and where Save is. *@
+<div class="page-bar settings-intro">
+    <p class="page-note">Your Letterboxd account, your streaming services, and how the app works. Save and Cancel stay at the foot of the window.</p>
+</div>
 
 @if (_firstRun)
 {

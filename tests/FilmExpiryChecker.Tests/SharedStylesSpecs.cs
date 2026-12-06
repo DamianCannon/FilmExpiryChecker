@@ -11,7 +11,9 @@ public sealed class SharedStylesSpecs
     private static readonly string[] Pages = ["/", "/discover", "/trials", "/cinemas", "/history", "/settings"];
 
     /// <summary>The classes the pages share, as their rules start: <c>.notice--warn {</c>, <c>.button:disabled {</c>…</summary>
-    private static readonly string[] Shared = ["notice", "notice--ok", "notice--warn", "notice--error", "hint", "button", "button--plain", "button--small", "count", "urgent", "order"];
+    private static readonly string[] Shared = ["notice", "notice--ok", "notice--warn", "notice--error", "hint", "button", "button--plain", "button--small", "count", "urgent", "order",
+        // The bar at the top of each page, and the controls in it (#142): one look, defined once.
+        "page-bar", "page-head", "page-note", "stat", "stat-group", "bar-end", "toggle", "toggle--on", "toggle--square", "toggle-group"];
 
     private static async Task<(string App, string Scoped)> StylesheetsAsync(HttpClient client)
     {
@@ -78,6 +80,21 @@ public sealed class SharedStylesSpecs
         // The file input is hidden; the rule "hidden input focused + label" outlines the label, so it must come next.
         Assert.Matches("<input[^>]*id=\"seen-export\"[^>]*>\\s*<label[^>]*for=\"seen-export\"", settings);
         Assert.Matches(@"\.visually-hidden:focus-visible \+ label\s*\{[^}]*outline:\s*2px solid", shared);
+    }
+
+    [Fact]
+    public async Task No_page_changes_how_its_selects_and_text_boxes_look_only_how_wide_they_are()
+    {
+        using var app = new TestApp().WithUser();
+
+        var (_, scoped) = await StylesheetsAsync(app.CreateClient());
+
+        // Every page's own rule for a select or an input (#142): it may size or place one, never restyle it.
+        var restyled = System.Text.RegularExpressions.Regex.Matches(scoped, @"([^{}]*\b(select|input)\b[^{}]*)\{([^}]*)\}")
+            .Where(m => System.Text.RegularExpressions.Regex.IsMatch(m.Groups[3].Value,
+                @"(^|[;\s])(color|background(-color)?|border(-color|-radius)?|font(-size|-family)?|height|padding)\s*:"))
+            .Select(m => m.Value.Trim());
+        Assert.Empty(restyled);
     }
 
     [Fact]

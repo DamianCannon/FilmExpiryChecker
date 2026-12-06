@@ -103,24 +103,25 @@ h1:focus {
     font-size: 13px;
 }
 
-    /* The page's own explanation, under its title. */
-    h1 + .hint {
-        margin: -0.5rem 0 1rem;
-    }
 
 .button {
-    display: inline-block;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--control-height);
+    padding: 0 1.1rem;
     background: var(--teal);
     color: var(--paper);
     border: 1px solid var(--teal);
     border-radius: 4px;
-    padding: 0.45rem 1.2rem;
-    font: inherit;
+    font-family: inherit;
+    font-size: var(--control-font);
     font-weight: 600;
     text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
 }
-
     .button:disabled {
         opacity: 0.45;
         cursor: default;
@@ -131,9 +132,9 @@ h1:focus {
     color: var(--teal-dark);
 }
 
-/* In a table row. */
+/* A lesser action (in a table row, in a bar): the same height, lighter. */
 .button--small {
-    padding: 0.25rem 0.8rem;
+    padding: 0 0.8rem;
     font-weight: normal;
 }
 
@@ -149,17 +150,166 @@ h1:focus {
     font-weight: 700;
 }
 
-/* A sort choice, at the right of its bar. */
-.order {
-    margin-left: auto;
-    font-size: 0.9rem;
-}
-
-    .order select {
-        margin-left: 0.4rem;
-    }
 
 /* A wide table scrolls sideways in its own box, rather than widening the page (#80). */
 .table-scroll {
     overflow-x: auto;
+}
+
+/* ── One look for every control (#142) ────────────────────────────────────────── */
+
+/* Sizes, beside the palette: every control, toggle and button is this tall, in this size of type. */
+:root {
+    --control-height: 2.25rem;
+    --control-font: 13px;
+}
+
+/* Selects and text boxes: the text colour, not the system's black; an edge seen against white and the panel (3.12:1). */
+select,
+input:not([type]),
+input[type=text],
+input[type=search],
+input[type=number],
+input[type=time],
+input[type=password] {
+    box-sizing: border-box;
+    height: var(--control-height);
+    padding: 0 0.5rem;
+    font-family: inherit;
+    font-size: var(--control-font);
+    color: var(--text);
+    background-color: var(--paper);
+    border: 1px solid var(--state-plain);
+    border-radius: 4px;
+}
+
+select:disabled,
+input:disabled {
+    opacity: 0.5;
+}
+
+input[type=checkbox],
+input[type=radio] {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--teal);
+}
+
+/* One focus ring, for the keyboard. */
+select:focus-visible,
+input:focus-visible,
+.button:focus-visible,
+.toggle:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 1px;
+}
+
+/* A filter that's on or off (#122, #123): a control's size and edge, teal once on. */
+.toggle {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    height: var(--control-height);
+    padding: 0 0.75rem;
+    font-family: inherit;
+    font-size: var(--control-font);
+    font-weight: 600;
+    color: var(--text);
+    background-color: var(--paper);
+    border: 1px solid var(--state-plain);
+    border-radius: 4px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.toggle:hover {
+    background-color: var(--panel);
+}
+
+.toggle--on,
+.toggle--on:hover {
+    color: var(--paper);
+    background-color: var(--teal);
+    border-color: var(--teal);
+}
+
+/* SP and LP: squares, side by side with a thin gap: two buttons, not one. */
+.toggle--square {
+    width: var(--control-height);
+    padding: 0;
+}
+
+.toggle-group {
+    display: inline-flex;
+    gap: 3px;
+}
+
+/* ── The bar at the top of each page (#142) ───────────────────────────────────── */
+
+/* What the page is about, what it holds, and its controls, on the panel, apart from what follows. */
+.page-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
+    padding: 0.9rem 1.25rem;
+    margin: 0 0 1.75rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+/* A control's name before it, on its line. */
+.page-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0;      /* only above and below: .order pushes itself right with its left margin */
+    margin-bottom: 0;
+    font-weight: normal;
+}
+
+/* The page's explanation: the bar's first line, across it. */
+.page-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+}
+
+/* "Films: 12": a count, its number bold. */
+.stat {
+    white-space: nowrap;
+}
+
+/* The bar's first line when something sits beside the note, such as a key: the note, then that at the right. */
+.page-head {
+    flex-basis: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem 1.5rem;
+}
+
+.page-head .page-note {
+    flex: 1;
+}
+
+/* Counts kept together, spaced as the bar spaces its parts. */
+.stat-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
+}
+
+/* Pushed to the bar's right: the sort choice. */
+.order {
+    margin-left: auto;
+}
+
+/* Pushed to the bar's right: anything else that ends it, such as a key. */
+.bar-end {
+    margin-left: auto;
 }

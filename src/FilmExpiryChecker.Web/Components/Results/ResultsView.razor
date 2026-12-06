@@ -10,10 +10,12 @@
     <div class="for-others" role="note">@note</div>
 }
 
-<div class="summary">
-    <span>Films on your watchlist: <strong>@_results.Count</strong></span>
-    <span>On your services: <strong>@_onMine</strong></span>
-    <span class="urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
+@* The bar, as on every page (#142): what Results is, its counts, Find, and the order at the right. *@
+<div class="page-bar summary">
+    <p class="page-note">Your Letterboxd watchlist, by where each film is streaming and how soon it leaves your services.</p>
+    <span class="stat">Films on your watchlist: <strong>@_results.Count</strong></span>
+    <span class="stat">On your services: <strong>@_onMine</strong></span>
+    <span class="stat urgent">Leaving soon: <strong>@_leavingSoon</strong></span>
     <label class="filter">Find
         <input type="search" placeholder="Film title" @bind="_filter" @bind:event="oninput" @bind:after="Regroup" />
     </label>

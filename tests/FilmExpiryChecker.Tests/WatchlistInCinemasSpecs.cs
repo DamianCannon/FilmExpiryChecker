@@ -119,7 +119,7 @@ public sealed class WatchlistInCinemasSpecs : IDisposable
         Assert.Equal(["On your watchlist (1 film)", "Other suggestions"], page.FindAll(".cinema-group").Select(h => h.TextContent.Trim()));
         Assert.Equal(["Hamnet", "Chinatown"], page.FindAll(".cinema-film h2").Select(h => h.FirstChild!.TextContent.Trim()));
         Assert.Contains("cinema-film--watchlist", page.FindAll(".cinema-film")[0].ClassName);
-        Assert.Equal("1 film to suggest", page.Find(".cinema-count").TextContent);   // the others, as before
+        Assert.Equal("Films to suggest: 1", page.Find(".cinema-count").TextContent);   // the others, as before
     }
 
     [Fact]

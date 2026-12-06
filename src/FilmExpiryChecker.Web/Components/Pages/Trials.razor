@@ -9,8 +9,17 @@
 
 <PageTitle>Film Expiry Checker — Trials</PageTitle>
 
-<h1>Trials</h1>
-<p class="hint">Services you don't have, by what a free trial of each would let you watch from your watchlist. Films you can already watch on your services, or free, aren't counted.</p>
+@* The page's name is the tab's: the heading is for screen readers and focus (#142), as on Results. *@
+<h1 class="visually-hidden">Trials</h1>
+
+@* The bar, as on every page (#142): what Trials is, and how many services are worth a trial. *@
+<div class="page-bar trials-bar">
+    <p class="page-note">Services you don't have, by what a free trial of each would let you watch from your watchlist. Films you can already watch on your services, or free, aren't counted.</p>
+    @if (_options is { } options)
+    {
+        <span class="stat trials-count">Services worth a trial: <strong>@options.Count</strong></span>
+    }
+</div>
 
 @if (_options is null)
 {
