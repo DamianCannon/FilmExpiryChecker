@@ -10,11 +10,18 @@
 
 <PageTitle>Film Expiry Checker — History</PageTitle>
 
-<h1>History</h1>
+@* The page's name is the tab's: the heading is for screen readers and focus (#142), as on Results. *@
+<h1 class="visually-hidden">History</h1>
+
+@* The bar, as on every page (#142): what History keeps, and how many. *@
+<div class="page-bar history-bar">
+    <p class="page-note">Each refresh that finished: all of this week's, and the last of each earlier week. Open one to see its results.</p>
+    <span class="stat history-count">Refreshes kept: <strong>@_runs.Count</strong></span>
+</div>
 
 @if (_runs.Count == 0)
 {
-    <p>No refreshes have been saved yet. Each refresh that finishes is kept here: all of this week's, and the last of each earlier week.</p>
+    <p>No refreshes have been saved yet.</p>
 }
 else
 {

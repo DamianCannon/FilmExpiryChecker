@@ -26,12 +26,30 @@ public sealed class PageLayoutSpecs
         using var app = WithARun(out var runId);
         var client = app.CreateClient();
 
-        foreach (var page in new[] { "/", "/trials", "/cinemas", "/history", "/settings", $"/history/{runId}" })
+        foreach (var page in new[] { "/", "/discover", "/trials", "/cinemas", "/history", "/settings", $"/history/{runId}" })
         {
             var html = await client.GetStringAsync(page);
             Assert.True(Regex.Matches(html, "<h1[ >]").Count == 1, $"{page} has {Regex.Matches(html, "<h1[ >]").Count} h1s");
             Assert.Matches("<title>Film Expiry Checker — [^<]+</title>", html);
         }
+    }
+
+    [Fact]
+    public async Task The_pages_named_in_the_tabs_have_their_heading_for_screen_readers_only_and_one_bar_each()
+    {
+        using var app = WithARun(out var runId);
+        var client = app.CreateClient();
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+
+        foreach (var page in new[] { "/", "/discover", "/trials", "/cinemas", "/history", "/settings" })
+        {
+            var html = parser.ParseDocument(await client.GetStringAsync(page));
+            Assert.True(html.QuerySelector("h1")!.ClassList.Contains("visually-hidden"), $"{page}'s heading is shown: the tab already names it");
+            Assert.True(html.QuerySelectorAll(".page-bar").Length == 1, $"{page} has {html.QuerySelectorAll(".page-bar").Length} bars");
+        }
+        // A past run's heading names the run, not the page: it stays.
+        var run = parser.ParseDocument(await client.GetStringAsync($"/history/{runId}"));
+        Assert.False(run.QuerySelector("h1")!.ClassList.Contains("visually-hidden"));
     }
 
     [Fact]

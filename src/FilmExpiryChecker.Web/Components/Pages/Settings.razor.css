@@ -39,11 +39,8 @@ label, .label {
         gap: 0.5rem;
     }
 
+/* Their look is every control's (app.css, #142); here, only how wide. */
 input:not([type=checkbox]), select {
-    font: inherit;
-    padding: 0.4rem 0.55rem;
-    border: 1px solid var(--state-plain);
-    border-radius: 4px;
     max-width: 24rem;
 }
 

@@ -17,20 +17,21 @@
 
 <PageTitle>Film Expiry Checker — Discover</PageTitle>
 
-@* The heading with the edge colours' key on its right (owner's review of #113). *@
-<div class="discover-head">
-    <h1>Discover</h1>
-    <p class="hint edge-key"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</p>
-</div>
-<p class="hint discover-hint">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read. Click a score to pin the film to the top.</p>
+@* The page's name is the tab's: the heading is for screen readers and focus (#142), as on Results. *@
+<h1 class="visually-hidden">Discover</h1>
 
-@if (!_view.HasCatalogue)
-{
-    <p class="discover-none">Nothing to discover yet. The next refresh lists the films on your services.</p>
-}
-else
-{
-    <div class="discover-filters">
+@* The bar, as on every page (#142): what Discover is with the edges' key at its right, then its counts and filters. *@
+<div class="page-bar discover-bar">
+    <div class="page-head">
+        <p class="page-note">Films on your services you haven't seen, best first: the score is the mean of the IMDb score and twice the Letterboxd average, or IMDb's alone until Letterboxd's has been read. Click a score to pin the film to the top.</p>
+        <span class="edge-key bar-end"><span class="edge edge--leaving"></span>leaving soon <span class="edge edge--pinned"></span>pinned <span class="edge edge--watchlist"></span>on your watchlist</span>
+    </div>
+    @if (_view.HasCatalogue)
+    {
+        <span class="stat-group discover-count" role="status"><span class="stat">Films: <strong>@_shown.Count.ToString("N0", CultureInfo.InvariantCulture)</strong></span>@if (Ranked() is { } ranked)
+            {
+                <span class="stat ranked" title="How many of these films have had their Letterboxd page read: their score counts Letterboxd's average">Ranked: <strong>@ranked%</strong></span>
+            }</span>
         <label>Service
             <select id="discover-service" @bind="_service" @bind:after="ServiceChanged">
                 <option value="">@DiscoverChoices.AllServices</option>
@@ -59,7 +60,7 @@ else
             </select>
         </label>
         @* SP under an hour, LP an hour or more (#123): on top of "Longest". The last one lit can't be turned off. *@
-        <span class="length-toggles" role="group" aria-label="Film length">
+        <span class="toggle-group" role="group" aria-label="Film length">
             <button type="button" id="discover-sp" class="toggle toggle--square @(_shorts ? "toggle--on" : "")" aria-pressed="@(_shorts ? "true" : "false")"
                     @onclick="ToggleShorts" title="Short films, under 60 minutes">SP</button>
             <button type="button" id="discover-lp" class="toggle toggle--square @(_features ? "toggle--on" : "")" aria-pressed="@(_features ? "true" : "false")"
@@ -67,12 +68,15 @@ else
         </span>
         <button type="button" id="discover-pinned" class="toggle @(_pinnedOnly ? "toggle--on" : "")" aria-pressed="@(_pinnedOnly ? "true" : "false")"
                 @onclick="TogglePinned" title="Show only the films you've pinned">@DiscoverChoices.PinnedOnly</button>
-        <span class="discover-count" role="status">@Words.Count(_shown.Count, "film")@if (Ranked() is { } ranked)
-            {
-                <span class="ranked" title="How many of these films have had their Letterboxd page read: their score counts Letterboxd's average"> (@ranked% ranked)</span>
-            }</span>
-    </div>
+    }
+</div>
 
+@if (!_view.HasCatalogue)
+{
+    <p class="discover-none">Nothing to discover yet. The next refresh lists the films on your services.</p>
+}
+else
+{
     @* After Never or Not now, one click takes it back (#138), as on the phone. *@
     @if (_undo is { } undo)
     {

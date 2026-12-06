@@ -12,20 +12,33 @@
 
 <PageTitle>Film Expiry Checker — In cinemas</PageTitle>
 
-<h1>In cinemas</h1>
-<p class="hint">
-    Older films you haven't seen, showing in the next two weeks at @CinemaNames,
-    at times that suit (@When). Change the times in <a href="settings">Settings</a>.
-</p>
+@* The page's name is the tab's: the heading is for screen readers and focus (#142), as on Results. *@
+<h1 class="visually-hidden">In cinemas</h1>
 
-@if (Service.Latest is { } latest)
-{
-    <div class="cinema-status">
+@* The bar, as on every page (#142): what In cinemas is, its count, when the listings were read, and the order. *@
+<div class="page-bar cinema-bar">
+    <p class="page-note">
+        Older films you haven't seen, showing in the next two weeks at @CinemaNames,
+        at times that suit (@When). Change the times in <a href="settings">Settings</a>.
+    </p>
+    @if (Service.Latest is not null)
+    {
+        <span class="stat cinema-count">Films to suggest: <strong>@_plan.Count</strong></span>
         <span class="read-at">Listings read @ReadWhen(Service.ReadAt)</span>
         <button type="button" class="button button--plain button--small read-again" disabled="@(Service.Reading || !RendererInfo.IsInteractive)" @onclick="ReadAgain">
             @(Service.Reading ? "Reading…" : "Read again")
         </button>
-    </div>
+        <label class="order">Order
+            <select @bind="_order" @bind:after="OrderPicked">
+                <option value="@CinemaOrder.Soonest">Soonest first, then by title</option>
+                <option value="@CinemaOrder.Rating">Best rated first</option>
+            </select>
+        </label>
+    }
+</div>
+
+@if (Service.Latest is { } latest)
+{
     @if (Service.Failure is not null)
     {
         <p class="notice notice--warn cinema-stale" role="alert">
@@ -36,16 +49,6 @@
     {
         <p class="notice notice--warn cinema-problem" role="note">@problem.Reason</p>
     }
-
-    <div class="cinema-bar">
-        <span class="cinema-count">@Words.Count(_plan.Count, "film") to suggest</span>
-        <label class="order">Order
-            <select @bind="_order" @bind:after="OrderPicked">
-                <option value="@CinemaOrder.Soonest">Soonest first, then by title</option>
-                <option value="@CinemaOrder.Rating">Best rated first</option>
-            </select>
-        </label>
-    </div>
 
     @if (_watchlistPlan.Count > 0)
     {

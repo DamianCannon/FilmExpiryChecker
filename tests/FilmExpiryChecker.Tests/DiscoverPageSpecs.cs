@@ -83,6 +83,10 @@ public sealed class DiscoverPageSpecs : IDisposable
     private static IReadOnlyList<string> Titles(IRenderedComponent<DiscoverPage> page) =>
         page.FindAll(".film-card h2 a").Select(a => a.TextContent).ToList();
 
+    /// <summary>The bar's counts, as shown: "Films: 4 | Ranked: 66%".</summary>
+    private static string Count(IRenderedComponent<DiscoverPage> page) =>
+        string.Join(" | ", page.FindAll(".discover-count .stat").Select(s => s.TextContent.Trim()));
+
     private static AngleSharp.Dom.IElement Card(IRenderedComponent<DiscoverPage> page, string id) =>
         page.Find($".film-card[data-film='{id}']");
 
@@ -745,18 +749,19 @@ public sealed class DiscoverPageSpecs : IDisposable
     // ── The heading and the count (owner's review of #113) ─────────────────────
 
     [Fact]
-    public void The_edge_key_shares_the_headings_line_and_the_score_and_pin_are_explained_under_it()
+    public void The_bar_explains_the_score_and_the_pin_and_ends_with_the_edges_key_under_a_hidden_heading()
     {
         SaveCatalogue(Film("tm1", "Heat"));
 
         using var context = Context();
         var page = context.Render<DiscoverPage>();
-        var hint = page.Find(".discover-head + .discover-hint").TextContent;
+        var bar = page.Find(".page-bar");
 
-        Assert.Equal(("Discover", 1, true, true),
-            (page.Find(".discover-head h1").TextContent, page.FindAll(".discover-head .edge-key").Count,
-             hint.Contains("mean of the IMDb score and twice the Letterboxd average", StringComparison.Ordinal),
-             hint.Contains("Click a score to pin the film to the top.", StringComparison.Ordinal)));
+        Assert.Equal((true, true, true, "leaving soon pinned on your watchlist"),
+            (page.Find("h1").ClassList.Contains("visually-hidden"),
+             bar.QuerySelector(".page-note")!.TextContent.Contains("mean of the IMDb score and twice the Letterboxd average", StringComparison.Ordinal),
+             bar.QuerySelector(".page-note")!.TextContent.Contains("Click a score to pin the film to the top.", StringComparison.Ordinal),
+             System.Text.RegularExpressions.Regex.Replace(bar.QuerySelector(".edge-key.bar-end")!.TextContent.Trim(), @"\s+", " ")));
     }
 
     [Fact]
@@ -791,7 +796,7 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         using var context = Context();
 
-        Assert.Equal("4 films (66% ranked)", context.Render<DiscoverPage>().Find(".discover-count").TextContent.Trim());
+        Assert.Equal("Films: 4 | Ranked: 66%", Count(context.Render<DiscoverPage>()));
     }
 
     [Fact]
@@ -803,14 +808,14 @@ public sealed class DiscoverPageSpecs : IDisposable
 
         using var context = Context();
         var page = context.Render<DiscoverPage>();
-        string Count() => page.Find(".discover-count").TextContent.Trim();
+        string Count() => DiscoverPageSpecs.Count(page);
         var all = Count();
         page.Find("#discover-pinned").Click();
         var pinned = Count();
         page.Find("#discover-pinned").Click();
         page.Find("#discover-service").Change("9");
 
-        Assert.Equal(("3 films (50% ranked)", "1 film (100% ranked)", "1 film"), (all, pinned, Count()));
+        Assert.Equal(("Films: 3 | Ranked: 50%", "Films: 1 | Ranked: 100%", "Films: 1"), (all, pinned, Count()));
     }
 
     [Fact]
