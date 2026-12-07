@@ -82,43 +82,119 @@ public sealed class BusyCalendarSpecs : IDisposable
 
     // ── Clashes ─────────────────────────────────────────────────────────────────
 
+    // ── Already in the calendar (#147) ──────────────────────────────────────────
+    // The calendar is shared: only an event that is the showing itself (same start, named for the film) counts.
+
+    private static readonly DateTimeOffset Zhivago = London(2026, 12, 13, 12, 30);
+
+    private static Screening Showing(string title, DateTimeOffset start, int minutes = 200) =>
+        new("Phoenix", title, 1965, start, "https://example.org/book", RunningMinutes: minutes);
+
+    private static BusyTime Event(string what, DateTimeOffset start, int hours = 3) => new(start, start.AddHours(hours), what);
+
     [Fact]
-    public void A_showing_during_an_event_clashes()
+    public void An_event_at_the_showings_time_named_for_the_film_is_the_showing()
     {
-        Assert.Equal("Dinner out", BusyTimes.ClashOf(At(London(2026, 12, 1, 19, 30)), Busy(), 30)?.What);
+        var booked = Event("Dr Zhivago Film", Zhivago);
+
+        Assert.Same(booked, BusyTimes.BookingOf(Showing("Doctor Zhivago", Zhivago), [Event("Lunch", Zhivago.AddHours(-2)), booked], "Doctor Zhivago"));
     }
 
     [Fact]
-    public void Travel_time_either_side_counts_as_busy()
+    public void Letterboxds_name_for_the_film_matches_too()
     {
-        // Dinner ends at 21:00: a 21:15 showing needs leaving at 20:45.
-        var showing = At(London(2026, 12, 1, 21, 15));
+        // The Phoenix's own page calls it "Phoenix Classics - Doctor Zhivago"; that still has "zhivago" in it, but a
+        // cinema title with nothing in common needs Letterboxd's name.
+        var showing = Showing("Doktor Schiwago (35mm)", Zhivago);
 
-        Assert.NotNull(BusyTimes.ClashOf(showing, Busy(), travelMinutes: 30));
-        Assert.Null(BusyTimes.ClashOf(showing, Busy(), travelMinutes: 10));
+        Assert.Null(BusyTimes.BookingOf(showing, [Event("Zhivago", Zhivago)], showing.Title));
+        Assert.NotNull(BusyTimes.BookingOf(showing, [Event("Zhivago", Zhivago)], showing.Title, "Doctor Zhivago"));
+    }
+
+    [Theory]
+    [InlineData("Dentist")]
+    [InlineData("Film night")]           // only common words in common
+    [InlineData("The cinema")]
+    public void An_event_at_the_same_time_not_named_for_the_film_isnt(string what)
+    {
+        Assert.Null(BusyTimes.BookingOf(Showing("Doctor Zhivago", Zhivago), [Event(what, Zhivago)], "Doctor Zhivago"));
     }
 
     [Fact]
-    public void Travel_time_after_the_film_counts_too()
+    public void A_common_word_shared_with_the_title_isnt_enough()
     {
-        // A 15:30 film of 100 minutes ends 17:10; back home by 17:40 with 30 minutes' travel, before dinner at 18:00.
-        Assert.Null(BusyTimes.ClashOf(At(London(2026, 12, 1, 15, 30)), Busy(), 30));
-        Assert.NotNull(BusyTimes.ClashOf(At(London(2026, 12, 1, 15, 30)), Busy(), 60));
+        var start = London(2026, 12, 13, 14);
+        var showing = Showing("A Night at the Opera", start);
+
+        Assert.Null(BusyTimes.BookingOf(showing, [Event("Night out", start)], showing.Title));
+        Assert.NotNull(BusyTimes.BookingOf(showing, [Event("Opera with Mum", start)], showing.Title));
     }
 
     [Fact]
-    public void A_clashing_showing_is_left_out_or_greyed_as_set()
+    public void The_plan_matches_by_Letterboxds_name_when_the_cinemas_title_differs()
     {
-        var film = new CinemaFilm("Film", 1970, null, 1, [At(London(2026, 12, 1, 19, 30)), At(London(2026, 12, 2, 19, 30))]);
-        var hide = new CinemaSettings();
-        var grey = new CinemaSettings { Clashes = ClashDisplay.Grey };
+        var film = new CinemaFilm("Doktor Schiwago (35mm)", 1965, null, 907, [Showing("Doktor Schiwago (35mm)", Zhivago)],
+            new FilmDetails("Doctor Zhivago", "doctor-zhivago", 4.0, 1000, null, 7.9, 1000));
 
-        var hidden = CinemaPlan.For([film], hide, CinemaOrder.Rating, Busy()).Single();
-        var greyed = CinemaPlan.For([film], grey, CinemaOrder.Rating, Busy()).Single();
+        var planned = CinemaPlan.For([film], new CinemaSettings { WeekendsFrom = "00:00" }, CinemaOrder.Rating, [Event("Zhivago", Zhivago)]);
 
-        Assert.Equal([new DateOnly(2026, 12, 2)], hidden.Days.Select(d => d.Day));
-        Assert.Equal(["Dinner out", null], greyed.Days.SelectMany(d => d.Showings).Select(s => s.Clash?.What));
-        Assert.Equal(London(2026, 12, 2, 19, 30), greyed.First.Start);   // "soonest" goes by the first free showing
+        Assert.Empty(planned);   // its only showing is already in the calendar
+    }
+
+    [Theory]
+    [InlineData(-15)]   // named for the film, but a quarter of an hour off: another showing, or another plan
+    [InlineData(15)]
+    [InlineData(-60)]   // overlapping it
+    public void An_event_named_for_the_film_at_another_time_isnt(int minutesOff)
+    {
+        Assert.Null(BusyTimes.BookingOf(Showing("Doctor Zhivago", Zhivago), [Event("Dr Zhivago Film", Zhivago.AddMinutes(minutesOff))], "Doctor Zhivago"));
+    }
+
+    [Theory]
+    [InlineData("Up", "Up with the kids", true)]
+    [InlineData("Up", "Pick up shopping", true)]    // "up" is there, whole: a short title can only be matched so far
+    [InlineData("Up", "Upholstery fitting", false)]
+    [InlineData("It", "Italian lesson", false)]
+    public void A_title_of_only_short_or_common_words_must_appear_whole(string title, string what, bool matches)
+    {
+        var start = London(2026, 12, 13, 14);
+
+        Assert.Equal(matches, BusyTimes.BookingOf(Showing(title, start), [Event(what, start)], title) is not null);
+    }
+
+    [Fact]
+    public void Case_punctuation_and_accents_are_ignored()
+    {
+        var start = London(2026, 12, 13, 14);
+
+        Assert.NotNull(BusyTimes.BookingOf(Showing("Amélie", start), [Event("AMELIE!", start)], "Amélie"));
+    }
+
+    [Fact]
+    public void Someone_elses_event_overlapping_a_showing_no_longer_hides_it()
+    {
+        // Persona, 27 Dec at 14:00, was hidden by another's event from 09:00 to 14:00 (with travel time, it overlapped).
+        var persona = new CinemaFilm("Persona", 1966, null, 797, [Showing("Persona", London(2026, 12, 27, 14), 85)]);
+
+        var planned = CinemaPlan.For([persona], new CinemaSettings(), CinemaOrder.Rating,
+            [Event("Busy", London(2026, 12, 27, 9), hours: 5), Event("Dinner out", London(2026, 12, 27, 14, 30))]);
+
+        var showing = Assert.Single(Assert.Single(planned).Days.SelectMany(d => d.Showings));
+        Assert.Null(showing.Clash);
+    }
+
+    [Fact]
+    public void A_showing_already_in_the_calendar_is_left_out_or_greyed_as_set()
+    {
+        var film = new CinemaFilm("Doctor Zhivago", 1965, null, 907, [Showing("Doctor Zhivago", Zhivago), Showing("Doctor Zhivago", Zhivago.AddDays(1))]);
+        IReadOnlyList<BusyTime> calendar = [Event("Dr Zhivago Film", Zhivago)];
+
+        var hidden = CinemaPlan.For([film], new CinemaSettings { WeekdaysFrom = "00:00", WeekendsFrom = "00:00" }, CinemaOrder.Rating, calendar).Single();
+        var greyed = CinemaPlan.For([film], new CinemaSettings { WeekdaysFrom = "00:00", WeekendsFrom = "00:00", Clashes = ClashDisplay.Grey }, CinemaOrder.Rating, calendar).Single();
+
+        Assert.Equal([new DateOnly(2026, 12, 14)], hidden.Days.Select(d => d.Day));
+        Assert.Equal(["Dr Zhivago Film", null], greyed.Days.SelectMany(d => d.Showings).Select(s => s.Clash?.What));
+        Assert.Equal(Zhivago.AddDays(1), greyed.First.Start);   // "soonest" goes by the first showing not already booked
     }
 
     // ── The address is a secret ─────────────────────────────────────────────────
