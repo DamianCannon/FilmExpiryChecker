@@ -160,6 +160,54 @@ public sealed class CinemaListingsSpecs : IDisposable
         Assert.Equal(2, phoenix.Reads);
     }
 
+    /// <summary>A copy kept as it was saved before #146: read at 06:45 over 14 days, with no "Until".</summary>
+    private void KeepOldCopy(string file, DateTimeOffset readAt, string? until = null) =>
+        WriteKept(file, $$"""{"ReadAt":"{{readAt:O}}","Screenings":[{"Cinema":"Phoenix","Title":"Fjord","Year":null,"Start":"{{Sunday.AddHours(40):O}}","BookingUrl":null}]{{(until is null ? "" : $",\"Until\":\"{until}\"")}}}""");
+
+    private void WriteKept(string file, string json)
+    {
+        var folder = Path.Combine(new DataFolder(_temp.Path).CacheFolder, "cinemas");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, file), json);
+    }
+
+    [Fact]
+    public async Task Listings_kept_from_before_the_window_grew_are_read_again_the_same_day()
+    {
+        // Read an hour ago over 14 days, before #146: kept as it is, Persona three weeks out would wait a day to show.
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Fjord", 40), At("Phoenix", "Persona", 20 * 24)]);
+
+        var week = await Listings(Sunday, phoenix).ReadAsync();
+
+        Assert.Equal(1, phoenix.Reads);
+        Assert.Equal(["Fjord", "Persona"], week.Screenings.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Listings_kept_over_a_shorter_window_are_read_again_the_same_day()
+    {
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(14).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Persona", 20 * 24)]);
+
+        var week = await Listings(Sunday, phoenix).ReadAsync();
+
+        Assert.Equal(1, phoenix.Reads);
+        Assert.Equal(["Persona"], week.Screenings.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Listings_kept_over_the_whole_window_still_wait_their_day()
+    {
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(90).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Persona", 20 * 24)]);
+
+        var week = await Listings(Sunday, phoenix).ReadAsync();
+
+        Assert.Equal(0, phoenix.Reads);
+        Assert.Equal(["Fjord"], week.Screenings.Select(s => s.Title));   // the kept copy
+    }
+
     [Fact]
     public async Task A_cinema_that_cant_be_read_today_shows_its_last_listings_and_says_so()
     {

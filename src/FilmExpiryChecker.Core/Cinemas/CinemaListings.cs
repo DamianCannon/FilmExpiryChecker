@@ -35,7 +35,12 @@ public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFol
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly ILogger _log = log ?? NullLogger.Instance;
 
-    private sealed record Kept(DateTimeOffset ReadAt, List<Screening> Screenings);
+    /// <param name="Until">How far ahead it was read to; none in a copy kept before the window grew (#146).</param>
+    private sealed record Kept(DateTimeOffset ReadAt, List<Screening> Screenings, DateTimeOffset? Until = null)
+    {
+        /// <summary>Read today, over the whole window: a copy read over a shorter one is read again, not kept for its day.</summary>
+        public bool Fresh(DateTimeOffset now) => now - ReadAt < KeptFor && Until is { } until && until - ReadAt >= Ahead;
+    }
 
     private string FileOf(string cinema) =>
         Path.Combine(data.CacheFolder, "cinemas", string.Concat(cinema.Where(char.IsLetterOrDigit)).ToLowerInvariant() + ".json");
@@ -52,11 +57,11 @@ public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFol
     private async Task<(IReadOnlyList<Screening> Screenings, CinemaProblem? Problem)> ReadOneAsync(ICinemaListings cinema, DateTimeOffset now, CancellationToken ct)
     {
         var kept = Load(cinema.Cinema);
-        if (kept is not null && now - kept.ReadAt < KeptFor) return (kept.Screenings, null);
+        if (kept is not null && kept.Fresh(now)) return (kept.Screenings, null);
         try
         {
             var screenings = await cinema.ReadAsync(now, now + Ahead, ct);
-            Save(cinema.Cinema, new Kept(now, screenings.ToList()));
+            Save(cinema.Cinema, new Kept(now, screenings.ToList(), now + Ahead));
             return (screenings, null);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
