@@ -94,8 +94,9 @@
                             var s = showing.Screening;
                             @if (showing.Clash is { } clash)
                             {
-                                <span class="showing showing--clash" title="Clashes with @clash.What">
-                                    @Dates.Time(s.Start) @s.Cinema: clashes with @clash.What
+                                @* Already in the calendar (#147): greyed, saying which event it is. *@
+                                <span class="showing showing--clash" title="Already in your calendar as @clash.What">
+                                    @Dates.Time(s.Start) @s.Cinema: in your calendar (@clash.What)
                                 </span>
                             }
                             else

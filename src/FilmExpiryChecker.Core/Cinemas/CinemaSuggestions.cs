@@ -49,14 +49,14 @@ public sealed class CinemaSuggestions(HttpClient http, DataFolder data, TimeProv
 
     /// <summary>
     /// The family calendar's busy times (#60). Its address is a secret: never logged, never in a message. A calendar
-    /// that can't be read is said so, and clashes aren't checked.
+    /// that can't be read is said so, and showings already in it aren't left out.
     /// </summary>
     private async Task<(IReadOnlyList<BusyTime> Busy, CinemaProblem? Problem)> ReadCalendarAsync(string address, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(address)) return ([], null);
         var read = await new FamilyCalendar(http, _time, loggers?.CreateLogger<FamilyCalendar>()).ReadAsync(address, ct);
         return read.Problem is { } reason
-            ? ([], new CinemaProblem("Calendar", $"Your calendar couldn't be read ({reason}), so clashes aren't checked. Check its address in Settings."))
+            ? ([], new CinemaProblem("Calendar", $"Your calendar couldn't be read ({reason}), so showings already in it aren't left out. Check its address in Settings."))
             : (read.Busy, null);
     }
 }

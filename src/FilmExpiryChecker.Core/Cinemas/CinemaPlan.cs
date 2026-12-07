@@ -13,7 +13,7 @@ public enum CinemaOrder
     Soonest,
 }
 
-/// <summary>A showing that suits, and what it clashes with in the family calendar, if anything (#60).</summary>
+/// <summary>A showing that suits, and the calendar event it already is, if it's in the family calendar (#60, #147).</summary>
 public sealed record PlannedShowing(Screening Screening, BusyTime? Clash = null);
 
 /// <summary>One film worth seeing, with the showings that suit, by day.</summary>
@@ -36,13 +36,13 @@ public static class CinemaPlan
         return TimeOnly.FromTimeSpan(local.TimeOfDay) >= from;
     }
 
-    /// <param name="busy">The family calendar's busy times: a showing that clashes is left out, or greyed (#60).</param>
+    /// <param name="busy">The family calendar's busy times: a showing already in it is left out, or greyed (#60, #147).</param>
     public static IReadOnlyList<PlannedFilm> For(IEnumerable<CinemaFilm> worth, CinemaSettings settings, CinemaOrder order,
         IReadOnlyList<BusyTime>? busy = null)
     {
         var planned = worth
             .Select(film => new PlannedFilm(film, film.Screenings.Where(s => Suits(s, settings))
-                .Select(s => new PlannedShowing(s, busy is null ? null : BusyTimes.ClashOf(s, busy, settings.TravelMinutes)))
+                .Select(s => new PlannedShowing(s, busy is null ? null : BusyTimes.BookingOf(s, busy, film.Title, film.Details?.LetterboxdName)))
                 .Where(s => s.Clash is null || settings.Clashes == ClashDisplay.Grey)
                 .OrderBy(s => s.Screening.Start)
                 .GroupBy(s => DateOnly.FromDateTime(s.Screening.Start.DateTime))

@@ -77,7 +77,7 @@ public sealed class CalendarLinkSpecs : IDisposable
     }
 
     [Fact]
-    public async Task Each_showing_that_suits_has_the_link_opening_outside_the_app_and_a_clashing_one_doesnt()
+    public async Task Each_showing_that_suits_has_the_link_opening_outside_the_app_and_one_already_in_the_calendar_doesnt()
     {
         var data = new DataFolder(_temp.Path);
         data.Prepare([]);
@@ -89,8 +89,8 @@ public sealed class CalendarLinkSpecs : IDisposable
         var free = At(new DateTimeOffset(2026, 12, 2, 20, 0, 0, TimeSpan.Zero));
         var busy = At(new DateTimeOffset(2026, 12, 1, 19, 30, 0, TimeSpan.Zero));
         var film = new CinemaFilm("Chinatown", 1974, null, 1, [busy, free]);
-        var dinner = new BusyTime(new DateTimeOffset(2026, 12, 1, 18, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 1, 21, 0, 0, TimeSpan.Zero), "Dinner out");
-        var result = new CinemaSuggestionsResult(new WorthSeeingResult([film], [], [], [], []), [], [dinner]);
+        var booked = new BusyTime(new DateTimeOffset(2026, 12, 1, 19, 30, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 1, 21, 40, 0, TimeSpan.Zero), "Chinatown at JW3");
+        var result = new CinemaSuggestionsResult(new WorthSeeingResult([film], [], [], [], []), [], [booked]);
         var clock = new FixedClock(new DateTimeOffset(2026, 11, 30, 9, 0, 0, TimeSpan.Zero));
         var service = new CinemaService((_, _) => Task.FromResult(result), settings, new LatestResults(data), clock, NullLogger<CinemaService>.Instance);
         await service.ReadAsync();
@@ -101,7 +101,8 @@ public sealed class CalendarLinkSpecs : IDisposable
 
         var page = _context.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>();
 
-        var link = Assert.Single(page.FindAll(".add-to-calendar"));   // the clashing showing has none
+        var link = Assert.Single(page.FindAll(".add-to-calendar"));   // the showing already in the calendar has none
+        Assert.Contains("in your calendar (Chinatown at JW3)", page.Find(".showing--clash").TextContent);
         Assert.Equal(("_blank", "noopener"), (link.GetAttribute("target"), link.GetAttribute("rel")));
         Assert.Equal("20261202T200000Z/20261202T214000Z", Query(link.GetAttribute("href")!)["dates"]);
         Assert.StartsWith("Leave by 19:15 (45 minutes", Query(link.GetAttribute("href")!)["details"]);

@@ -83,17 +83,17 @@ public sealed class CinemasKeptRightSpecs : IDisposable
     private static IReadOnlyList<PlannedFilm> Plan(CinemaService service, AppSettings settings) =>
         CinemaPlan.For(service.Latest!.Films.Worth, settings.Cinemas, CinemaOrder.Rating, service.Latest.BusyOrNone);
 
-    // "Dinner out" is busy on Tue 1 Dec 2026, 18:00–21:00 London time.
-    private static readonly Screening DuringDinner = Showing("The Conversation", 1974, LondonTime.At(new DateOnly(2026, 12, 1), new TimeOnly(19, 30)));
+    // "The Conversation at the Phoenix" is in the calendar on Tue 1 Dec 2026 at 19:30 London time: this showing (#147).
+    private static readonly Screening Booked = Showing("The Conversation", 1974, LondonTime.At(new DateOnly(2026, 12, 1), new TimeOnly(19, 30)));
 
     [Fact]
-    public async Task Removing_the_calendar_brings_back_a_showing_it_clashed_with_without_reading_the_cinemas_again()
+    public async Task Removing_the_calendar_brings_back_a_showing_already_in_it_without_reading_the_cinemas_again()
     {
         Change(s => s.Cinemas.CalendarAddress = Calendar);
-        var cinema = new ListedCinema(DuringDinner);
+        var cinema = new ListedCinema(Booked);
         var service = Service(cinema);
         await service.ReadAsync();
-        Assert.Empty(Plan(service, _current.Load()));   // the only showing clashes
+        Assert.Empty(Plan(service, _current.Load()));   // the only showing is already in the calendar
 
         var reread = CinemaReads.Next(service);
         Change(s => s.Cinemas.CalendarAddress = "");

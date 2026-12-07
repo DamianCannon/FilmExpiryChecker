@@ -163,7 +163,7 @@
         <input id="weekends" type="time" value="@_edit.Cinemas.WeekendsFrom" @oninput="SetWeekendsFrom" />
         <p class="hint">00:00 means any time.</p>
 
-        <label for="calendar">Family calendar, to skip times you're busy</label>
+        <label for="calendar">Family calendar, to leave out showings already in it</label>
         @if (_edit.Cinemas.CalendarAddress.Length > 0)
         {
             <p class="calendar-connected">A calendar is connected.
@@ -175,14 +175,16 @@
                placeholder="@(_edit.Cinemas.CalendarAddress.Length > 0 ? "Paste a new address to replace it" : "https://calendar.google.com/calendar/ical/…/basic.ics")" />
         <p class="hint">In Google Calendar: Settings → your calendar → <em>Secret address in iCal format</em>. It's kept only on this PC, and only read.</p>
 
-        <label for="travel">Time to get there and back, either side of a showing</label>
+        <label for="travel">Time to get there, for "Leave by" in a showing added to the calendar</label>
         <span class="with-unit"><input id="travel" type="number" min="0" max="240" @bind="_edit.Cinemas.TravelMinutes" @bind:event="oninput" /> minutes</span>
 
-        <label for="clashes">Showings that clash with the calendar</label>
+        @* Only the showing itself (an event at its time, named for the film) counts: the calendar is shared (#147). *@
+        <label for="clashes">Showings already in your calendar</label>
         <select id="clashes" @bind="_edit.Cinemas.Clashes">
             <option value="@ClashDisplay.Hide">Leave them out</option>
-            <option value="@ClashDisplay.Grey">Show them greyed, with the clash</option>
+            <option value="@ClashDisplay.Grey">Show them greyed</option>
         </select>
+        <p class="hint">A showing is in your calendar when an event starts at its time and its name shares a word with the film's.</p>
     </fieldset>
 
     <fieldset class="command-line">

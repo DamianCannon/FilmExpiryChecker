@@ -37,13 +37,33 @@ public static class BusyTimes
         return busy.OrderBy(b => b.Start).ToList();
     }
 
-    /// <summary>What a showing clashes with, if anything: from travel time before it starts until travel time after
-    /// it ends (two hours if its length isn't known).</summary>
-    public static BusyTime? ClashOf(Screening showing, IEnumerable<BusyTime> busy, int travelMinutes)
+    /// <summary>
+    /// The calendar event that is this showing, if it's already in the calendar (#147): one starting at the same
+    /// minute whose name shares a word with the film's title ("Dr Zhivago Film" at 12:30 is the 12:30 Doctor Zhivago).
+    /// The calendar is shared, so anything else in it, overlapping or not, is someone else's plan and hides nothing.
+    /// </summary>
+    /// <param name="titles">The film's names: the cinema's title, and Letterboxd's if known.</param>
+    public static BusyTime? BookingOf(Screening showing, IEnumerable<BusyTime> busy, params string?[] titles) =>
+        busy.FirstOrDefault(b => b.Start == showing.Start && titles.Any(t => t is { Length: > 0 } && Names(t, b.What)));
+
+    /// <summary>Words too common to say an event is this film on their own.</summary>
+    private static readonly HashSet<string> Common = new(StringComparer.Ordinal)
     {
-        var travel = TimeSpan.FromMinutes(travelMinutes);
-        var leave = showing.Start - travel;
-        var back = showing.Start + TimeSpan.FromMinutes(showing.RunningMinutes ?? 120) + travel;
-        return busy.FirstOrDefault(b => b.Start < back && b.End > leave);
+        "the", "and", "for", "with", "from", "film", "films", "movie", "movies", "cinema", "screening", "showing",
+        "watch", "see", "trip", "night", "day", "part", "new", "old", "classics", "anniversary",
+    };
+
+    private static string[] Words(string text) =>
+        System.Text.RegularExpressions.Regex.Split(Titles.ForSearch(text), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToArray();
+
+    /// <summary>Whether an event's name names the film: a telling word (three letters or more, not common) of the
+    /// title is one of its words; a title with none ("Up", "It") must appear whole.</summary>
+    private static bool Names(string title, string what)
+    {
+        var said = Words(what);
+        var telling = Words(title).Where(w => w.Length >= 3 && !Common.Contains(w)).ToArray();
+        return telling.Length > 0
+            ? telling.Any(said.Contains)
+            : $" {string.Join(' ', said)} ".Contains($" {string.Join(' ', Words(title))} ", StringComparison.Ordinal);
     }
 }

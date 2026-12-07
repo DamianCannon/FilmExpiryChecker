@@ -572,6 +572,19 @@ public sealed class SettingsPageSpecs : IDisposable
     }
 
     [Fact]
+    public void The_calendar_setting_says_only_showings_already_in_it_are_left_out()
+    {
+        WithUser();
+        var page = Open();
+
+        // The calendar is shared (#147): it leaves out the showing itself, not times someone is busy.
+        Assert.Equal("Showings already in your calendar", page.Find("label[for=clashes]").TextContent.Trim());
+        Assert.Equal(["Leave them out", "Show them greyed"], page.FindAll("#clashes option").Select(o => o.TextContent.Trim()));
+        Assert.Contains("an event starts at its time and its name shares a word with the film's", page.Find("#clashes + .hint").TextContent);
+        Assert.DoesNotContain("busy", page.Find("label[for=calendar]").TextContent);
+    }
+
+    [Fact]
     public void The_command_line_report_choice_has_its_own_section()
     {
         WithUser();
