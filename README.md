@@ -60,7 +60,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, whi
 
   It's Discover laid out for a phone, with the same filters, pins, Not now and Never, and an Undo. Pins and filters are shared with the PC. Anyone on your Wi-Fi can use it, but nothing else in the app can be reached from it. Your PC's firewall must allow the port on private networks.
 - **Trials**: for each service you don't have, what a free trial would let you watch from your watchlist, and the last day to start one so you don't miss what's leaving.
-- **In cinemas**: older films you haven't seen, showing in the next two weeks at the Phoenix, ArtHouse Crouch End, Crouch End Picturehouse, Everyman Muswell Hill, Vue North Finchley and JW3, at times that suit (set in Settings), with IMDb and Letterboxd ratings and booking links. Films seen come from your Letterboxd export (import it in Settings) and your public RSS feed. Listings are from [Clusterflick](https://clusterflick.com), CC BY 4.0.
+- **In cinemas**: older films you haven't seen, showing in the next 90 days at the Phoenix, ArtHouse Crouch End, Crouch End Picturehouse, Everyman Muswell Hill, Vue North Finchley and JW3, at times that suit (set in Settings), with IMDb and Letterboxd ratings and booking links. Films seen come from your Letterboxd export (import it in Settings) and your public RSS feed. Listings are from [Clusterflick](https://clusterflick.com), CC BY 4.0.
 - On Results, clicking a film's title opens it on Letterboxd in your usual browser.
 - **Closing the window stops the app**, unless **Keep running when the window is closed** is ticked in Settings.
   - The app then stays in the notification area. Its icon opens the window again, refreshes now, or quits.

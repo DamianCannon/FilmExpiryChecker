@@ -20,7 +20,7 @@ public static class Dates
     public static string DayAndTime(DateTimeOffset at, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(at, zone).ToString("d MMM yyyy, HH:mm", English);
 
-    /// <summary>A day in the next fortnight, "Sat 5 Dec".</summary>
+    /// <summary>A day in the coming weeks, "Sat 5 Dec".</summary>
     public static string ShortDay(DateOnly day) => day.ToString("ddd d MMM", English);
 
     /// <summary>A time of day, "19:30", as given (a screening's time is already the cinema's).</summary>

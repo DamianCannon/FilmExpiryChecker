@@ -18,7 +18,7 @@
 @* The bar, as on every page (#142): what In cinemas is, its count, when the listings were read, and the order. *@
 <div class="page-bar cinema-bar">
     <p class="page-note">
-        Older films you haven't seen, showing in the next two weeks at @CinemaNames,
+        Older films you haven't seen, showing @CinemaListings.InTheNext at @CinemaNames,
         at times that suit (@When). Change the times in <a href="settings">Settings</a>.
     </p>
     @if (Service.Latest is not null)
@@ -57,7 +57,7 @@
     }
     else if (_plan.Count == 0)
     {
-        <p class="cinema-none">Nothing to suggest at times that suit in the next two weeks.</p>
+        <p class="cinema-none">Nothing to suggest at times that suit @CinemaListings.InTheNext.</p>
     }
     @foreach (var planned in _watchlistPlan.Concat(_plan))
     {

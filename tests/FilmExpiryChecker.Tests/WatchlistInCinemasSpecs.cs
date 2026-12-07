@@ -123,6 +123,27 @@ public sealed class WatchlistInCinemasSpecs : IDisposable
     }
 
     [Fact]
+    public async Task In_cinemas_says_it_looks_90_days_ahead_and_says_so_when_nothing_suits()
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        var settings = new CurrentSettings(data);
+        var result = new CinemaSuggestionsResult(new WorthSeeingResult([], [], [], [], [], []), []);
+        var service = new CinemaService((_, _) => Task.FromResult(result), settings, new LatestResults(data), new FixedClock(Now), NullLogger<CinemaService>.Instance);
+        await service.ReadAsync();
+        _context.Services.AddSingleton(service);
+        _context.Services.AddSingleton(settings);
+        _context.Services.AddSingleton<TimeProvider>(new FixedClock(Now));
+        _context.Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", isInteractive: true));
+
+        var page = _context.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>();
+
+        // Older films are planned months out (#146), so the page says how far ahead it looked.
+        Assert.Contains("showing in the next 90 days at", page.Find(".page-note").TextContent);
+        Assert.Equal("Nothing to suggest at times that suit in the next 90 days.", page.Find(".cinema-none").TextContent.Trim());
+    }
+
+    [Fact]
     public void On_Results_a_watchlist_film_showing_nearby_has_an_in_cinemas_badge_linking_to_In_cinemas()
     {
         var run = new SavedRun

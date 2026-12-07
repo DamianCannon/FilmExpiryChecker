@@ -12,13 +12,17 @@ public sealed record CinemaProblem(string Cinema, string Reason);
 public sealed record CinemaWeek(IReadOnlyList<Screening> Screenings, IReadOnlyList<CinemaProblem> Problems);
 
 /// <summary>
-/// Reads each cinema's next 14 days (#56), each on its own: one failing never hides the others. A cinema's listings
-/// are kept in the data folder for a day; when it can't be read, the last kept listings still show, and the
+/// Reads each cinema's next <see cref="Ahead"/> (#56), each on its own: one failing never hides the others. A cinema's
+/// listings are kept in the data folder for a day; when it can't be read, the last kept listings still show, and the
 /// cinema is named with the reason.
 /// </summary>
 public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFolder data, TimeProvider? time = null, ILogger? log = null)
 {
-    public static readonly TimeSpan Ahead = TimeSpan.FromDays(14);
+    /// <summary>How far ahead In cinemas looks: older films are worth planning months out (#146; was 14 days).</summary>
+    public static readonly TimeSpan Ahead = TimeSpan.FromDays(90);
+
+    /// <summary>The window in words, as the pages say it: "in the next 90 days".</summary>
+    public static string InTheNext => $"in the next {Ahead.Days} days";
 
     /// <summary>The owner's cinemas, all from Clusterflick; the Phoenix's own page if Clusterflick can't be read.</summary>
     public static IReadOnlyList<ICinemaListings> Nearby(HttpClient http) =>

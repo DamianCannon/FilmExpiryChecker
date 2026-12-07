@@ -557,12 +557,15 @@ public sealed class SettingsPageSpecs : IDisposable
     {
         WithUser();
         var page = Open();
-        var expected = BusyTimes.Read(Fixture.Read("calendar-family.ics"), Now, Now + CinemaListings.Ahead).Count;
+        // Over the 90 days In cinemas looks ahead (#146), which holds more than the first fortnight does.
+        var expected = BusyTimes.Read(Fixture.Read("calendar-family.ics"), Now, Now + TimeSpan.FromDays(90)).Count;
+        var fortnight = BusyTimes.Read(Fixture.Read("calendar-family.ics"), Now, Now + TimeSpan.FromDays(14)).Count;
 
         page.Find("#calendar").Input(CalendarAddress);
         SaveOn(page);
 
-        page.WaitForAssertion(() => Assert.Contains($"Calendar connected: {expected} busy times in the next two weeks.", page.Find(".notice--ok").TextContent));
+        page.WaitForAssertion(() => Assert.Contains($"Calendar connected: {expected} busy times in the next 90 days.", page.Find(".notice--ok").TextContent));
+        Assert.True(expected > fortnight, $"the fixture should have busy times past the first fortnight ({expected} vs {fortnight})");
         Assert.Equal(CalendarAddress, Saved.Cinemas.CalendarAddress);
         Assert.DoesNotContain("private-", page.Markup);
         Assert.True(expected > 1);

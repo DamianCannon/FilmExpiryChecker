@@ -176,11 +176,13 @@ public sealed class CinemaListingsSpecs : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_next_14_days_are_shown_and_nothing_already_started()
+    public async Task Only_the_next_90_days_are_shown_and_nothing_already_started()
     {
+        // Older films are planned months out (#146): three weeks and 89 days ahead are in; past 90 days isn't.
         var week = await Listings(Sunday, new FakeCinema("Phoenix", () =>
-            [At("Phoenix", "Earlier", -2), At("Phoenix", "Soon", 2), At("Phoenix", "In a fortnight", 14 * 24 + 1)])).ReadAsync();
+            [At("Phoenix", "Earlier", -2), At("Phoenix", "Soon", 2), At("Phoenix", "In three weeks", 21 * 24),
+             At("Phoenix", "In 89 days", 89 * 24), At("Phoenix", "Past 90 days", 90 * 24 + 1)])).ReadAsync();
 
-        Assert.Equal(["Soon"], week.Screenings.Select(s => s.Title));
+        Assert.Equal(["Soon", "In three weeks", "In 89 days"], week.Screenings.Select(s => s.Title));
     }
 }
