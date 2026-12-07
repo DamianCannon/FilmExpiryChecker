@@ -7,8 +7,9 @@ reports/
 cache.json
 imdb-ids.json
 
-# Personal config (copy appsettings.example.json and fill in your details)
-appsettings.json
+# The old command line's own settings (your Letterboxd username and services). The app's settings live in the data
+# folder; the web app's appsettings.json holds no personal details and is committed.
+src/FilmExpiryChecker.Cli/appsettings.json
 
 # IDE
 .idea/

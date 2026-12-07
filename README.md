@@ -22,6 +22,18 @@ It runs on your own PC as a desktop app: one click opens it in its own window, p
 
 ![The results page: films leaving soon on your services and elsewhere, each with how many days are left and where to watch it, and the status bar saying when the results were updated](docs/screenshot.jpg)
 
+## Is it for you?
+
+It was built for one household. The checking and suggesting work for anyone, and a few parts are tied to that household:
+
+- **You'll need** a Windows 11 PC with the .NET 10 SDK (there's no installer: it builds from this code), a Letterboxd account with a **public watchlist**, and a country [JustWatch](https://www.justwatch.com) covers. No API keys or sign-ups.
+- **Works anywhere JustWatch does:** what's on your services, what's leaving, free trials worth taking, history.
+- **Discover** leaves out films you've seen, but only knows the ones logged on Letterboxd. If you don't log films, it lists everything, seen or not.
+- **In cinemas is North London only**: six cinemas are built in, and the listings come from a London source.
+- **It's a personal project, shared as is** under the [MIT licence](LICENSE). Issues and pull requests are welcome, with no promise they'll be taken up.
+
+[Using it yourself](docs/ADAPTING.md) explains the rest: what's fixed in the code, and what would need to change for other people, most worthwhile first.
+
 ## Set up (Windows 11)
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, which draws the window, is already part of Windows 11.
@@ -39,6 +51,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, whi
    Run it from the **Release** build: the shortcuts point at whichever launcher made them. Run it again after a fresh clone.
 3. Pin it: **Start → right-click Film Expiry Checker → Pin to taskbar**. (Windows 11 only lets you pin things yourself.)
 4. Click it. The first time, it opens on **Settings**: enter your Letterboxd username (your watchlist must be public), pick your country, tick the services you have, and save. The first refresh starts straight away.
+5. Optional, for Discover and In cinemas: import the films you've seen. In Letterboxd, **Settings → Data → Export your data**, then import the ZIP in this app's Settings. After that, your Letterboxd RSS feed keeps it up to date.
 
 ## Using it
 
@@ -60,7 +73,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). WebView2, whi
 
   It's Discover laid out for a phone, with the same filters, pins, Not now and Never, and an Undo. Pins and filters are shared with the PC. Anyone on your Wi-Fi can use it, but nothing else in the app can be reached from it. Your PC's firewall must allow the port on private networks.
 - **Trials**: for each service you don't have, what a free trial would let you watch from your watchlist, and the last day to start one so you don't miss what's leaving.
-- **In cinemas**: older films you haven't seen, showing in the next 90 days at the Phoenix, ArtHouse Crouch End, Crouch End Picturehouse, Everyman Muswell Hill, Vue North Finchley and JW3, at times that suit (set in Settings), with IMDb and Letterboxd ratings and booking links. Films seen come from your Letterboxd export (import it in Settings) and your public RSS feed. Listings are from [Clusterflick](https://clusterflick.com), CC BY 4.0.
+- **In cinemas** (North London only, for now): older films you haven't seen, showing in the next 90 days at the Phoenix, ArtHouse Crouch End, Crouch End Picturehouse, Everyman Muswell Hill, Vue North Finchley and JW3, at times that suit (set in Settings), with IMDb and Letterboxd ratings and booking links. Films seen come from your Letterboxd export (import it in Settings) and your public RSS feed. Listings are from [Clusterflick](https://clusterflick.com), CC BY 4.0.
 - On Results, clicking a film's title opens it on Letterboxd in your usual browser.
 - **Closing the window stops the app**, unless **Keep running when the window is closed** is ticked in Settings.
   - The app then stays in the notification area. Its icon opens the window again, refreshes now, or quits.
@@ -129,4 +142,10 @@ The work is tracked in [issues](https://github.com/DamianCannon/FilmExpiryChecke
 
 ## A note on the data sources
 
-Neither Letterboxd nor JustWatch offers a public API for this. The app reads your public watchlist pages and films' Letterboxd pages, and asks JustWatch's website the same questions its pages do, pausing between requests. Either site could change in ways that stop it working; when that happens the status bar says so, and your last results stay put.
+Neither Letterboxd nor JustWatch offers a public API for this. The app reads your public watchlist pages and films' Letterboxd pages, and asks JustWatch's website the same questions its pages do, pausing between requests. Either site could change in ways that stop it working; when that happens the status bar says so, and your last results stay put. Please use it gently, and for yourself.
+
+Everything the app keeps stays on your PC. It sends nothing about you anywhere, apart from your Letterboxd username in the addresses of your public pages.
+
+## Licence
+
+[MIT](LICENSE). A personal project, shared as is: no warranty, and no promise of support. Cinema listings are from [Clusterflick](https://clusterflick.com), under CC BY 4.0.
