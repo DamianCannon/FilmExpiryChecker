@@ -42,8 +42,22 @@ public sealed class CinemaListings(IEnumerable<ICinemaListings> cinemas, DataFol
         public bool Fresh(DateTimeOffset now) => now - ReadAt < KeptFor && Until is { } until && until - ReadAt >= Ahead;
     }
 
+    private static string FolderOf(DataFolder data) => Path.Combine(data.CacheFolder, "cinemas");
+
     private string FileOf(string cinema) =>
-        Path.Combine(data.CacheFolder, "cinemas", string.Concat(cinema.Where(char.IsLetterOrDigit)).ToLowerInvariant() + ".json");
+        Path.Combine(FolderOf(data), string.Concat(cinema.Where(char.IsLetterOrDigit)).ToLowerInvariant() + ".json");
+
+    /// <summary>
+    /// Refresh: the next read goes to every cinema, not to the copies kept today. The copies stay, so a cinema that
+    /// can't be reached still shows its last listings.
+    /// </summary>
+    public static void ReadAllNextTime(DataFolder data, ILogger? log = null)
+    {
+        if (!Directory.Exists(FolderOf(data))) return;
+        foreach (var file in Directory.EnumerateFiles(FolderOf(data), "*.json"))
+            if (JsonFile.Load<Kept?>(file, () => null, log ?? NullLogger.Instance) is { } kept)
+                JsonFile.Save(file, kept with { Until = null });
+    }
 
     public async Task<CinemaWeek> ReadAsync(CancellationToken ct = default)
     {

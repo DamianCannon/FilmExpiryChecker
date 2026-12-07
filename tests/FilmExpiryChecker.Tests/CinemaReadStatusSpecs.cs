@@ -58,23 +58,23 @@ public sealed class CinemaReadStatusSpecs : IDisposable
     }
 
     [Fact]
-    public void Read_again_reads_and_is_disabled_until_the_read_ends()
+    public void Refresh_reads_and_is_disabled_until_the_read_ends()
     {
         var second = new TaskCompletionSource<CinemaSuggestionsResult>();
         var (page, _) = Page(n => n == 1 ? Task.FromResult(Found()) : second.Task);
 
-        page.Find(".read-again").Click();
+        page.Find(".refresh").Click();
 
         page.WaitForAssertion(() =>
         {
-            Assert.Equal("Reading…", page.Find(".read-again").TextContent.Trim());
-            Assert.True(page.Find(".read-again").HasAttribute("disabled"));
+            Assert.Equal("Refreshing…", page.Find(".refresh").TextContent.Trim());
+            Assert.True(page.Find(".refresh").HasAttribute("disabled"));
         });
         second.SetResult(Found());
         page.WaitForAssertion(() =>
         {
-            Assert.Equal("Read again", page.Find(".read-again").TextContent.Trim());
-            Assert.False(page.Find(".read-again").HasAttribute("disabled"));
+            Assert.Equal("Refresh", page.Find(".refresh").TextContent.Trim());
+            Assert.False(page.Find(".refresh").HasAttribute("disabled"));
         });
     }
 
@@ -83,7 +83,7 @@ public sealed class CinemaReadStatusSpecs : IDisposable
     {
         var (page, _) = Page(n => n == 1 ? Task.FromResult(Found()) : throw new HttpRequestException("down"));
 
-        page.Find(".read-again").Click();
+        page.Find(".refresh").Click();
 
         page.WaitForAssertion(() => Assert.Contains("couldn't be read again just now, so these are the ones read today at 09:05",
             page.Find(".cinema-stale").TextContent));
@@ -99,7 +99,7 @@ public sealed class CinemaReadStatusSpecs : IDisposable
         page.WaitForAssertion(() => Assert.False(service.Reading));
         failing = false;
         Assert.StartsWith("The cinemas' listings couldn't be read.", page.Find(".notice--error").TextContent.Trim());
-        page.Find(".notice--error .read-again").Click();
+        page.Find(".notice--error .refresh").Click();
 
         page.WaitForAssertion(() => Assert.Single(page.FindAll(".cinema-film")));
         Assert.Null(service.Failure);

@@ -1,5 +1,7 @@
+using Bunit;
 using FilmExpiryChecker.Cinemas;
 using FilmExpiryChecker.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FilmExpiryChecker.Tests;
 
@@ -206,6 +208,75 @@ public sealed class CinemaListingsSpecs : IDisposable
 
         Assert.Equal(0, phoenix.Reads);
         Assert.Equal(["Fjord"], week.Screenings.Select(s => s.Title));   // the kept copy
+    }
+
+    /// <summary>The page's service over the real listings, kept in the temp folder: what Refresh and the other reads do to them.</summary>
+    private FilmExpiryChecker.Web.Cinemas.CinemaService Service(FakeCinema cinema)
+    {
+        var data = new DataFolder(_temp.Path);
+        data.Prepare([]);
+        return new FilmExpiryChecker.Web.Cinemas.CinemaService(
+            async (_, ct) => new CinemaSuggestionsResult(new WorthSeeingResult(WorthSeeing.Films((await Listings(Sunday, cinema).ReadAsync(ct)).Screenings), [], [], [], []), []),
+            new FilmExpiryChecker.Web.Settings.CurrentSettings(data), new FilmExpiryChecker.Web.Refresh.LatestResults(data), new FixedClock(Sunday),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<FilmExpiryChecker.Web.Cinemas.CinemaService>.Instance, data);
+    }
+
+    [Fact]
+    public async Task Refresh_reads_every_cinema_again_even_with_todays_listings_kept()
+    {
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(90).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Persona", 20 * 24)]);
+        var service = Service(phoenix);
+
+        await service.RefreshAsync();
+
+        Assert.Equal(1, phoenix.Reads);
+        Assert.Equal(["Persona"], service.Latest!.Films.Worth.Select(f => f.Title));
+    }
+
+    [Fact]
+    public async Task The_pages_Refresh_button_reads_the_cinemas_again()
+    {
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(90).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Persona", 20 * 24)]);
+        var service = Service(phoenix);
+        await service.ReadAsync();   // the page's first read: today's kept listings
+        using var context = new Bunit.BunitContext();
+        context.Services.AddSingleton(service);
+        context.Services.AddSingleton(new FilmExpiryChecker.Web.Settings.CurrentSettings(new DataFolder(_temp.Path)));
+        context.Services.AddSingleton<TimeProvider>(new FixedClock(Sunday));
+        context.Renderer.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", isInteractive: true));
+        var page = context.Render<FilmExpiryChecker.Web.Components.Pages.Cinemas>();
+        Assert.Equal(0, phoenix.Reads);
+
+        page.Find(".refresh").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(1, phoenix.Reads));
+        Assert.Equal("Refresh", page.Find(".refresh").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Other_forced_reads_still_use_todays_listings()
+    {
+        // A settings change or the daily refresh re-sorts; only Refresh goes back to the cinemas.
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(90).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => [At("Phoenix", "Persona", 20 * 24)]);
+
+        await Service(phoenix).ReadAsync(force: true);
+
+        Assert.Equal(0, phoenix.Reads);
+    }
+
+    [Fact]
+    public async Task Refresh_with_a_cinema_down_still_shows_its_last_listings()
+    {
+        KeepOldCopy("phoenix.json", Sunday.AddHours(-1), until: Sunday.AddHours(-1).AddDays(90).ToString("O"));
+        var phoenix = new FakeCinema("Phoenix", () => throw new HttpRequestException("down"));
+        var service = Service(phoenix);
+
+        await service.RefreshAsync();
+
+        Assert.Equal(["Fjord"], service.Latest!.Films.Worth.Select(f => f.Title));
     }
 
     [Fact]

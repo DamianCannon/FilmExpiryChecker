@@ -25,8 +25,8 @@
     {
         <span class="stat cinema-count">Films to suggest: <strong>@_plan.Count</strong></span>
         <span class="read-at">Listings read @ReadWhen(Service.ReadAt)</span>
-        <button type="button" class="button button--plain button--small read-again" disabled="@(Service.Reading || !RendererInfo.IsInteractive)" @onclick="ReadAgain">
-            @(Service.Reading ? "Reading…" : "Read again")
+        <button type="button" class="button button--plain button--small refresh" disabled="@(Service.Reading || !RendererInfo.IsInteractive)" @onclick="RefreshListings">
+            @(Service.Reading ? "Refreshing…" : "Refresh")
         </button>
         <label class="order">Order
             <select @bind="_order" @bind:after="OrderPicked">
@@ -144,7 +144,7 @@ else if (Service.Failure is { } failure && !Service.Reading)
 {
     <p class="notice notice--error" role="alert">
         @failure
-        <button type="button" class="button button--small read-again" disabled="@(!RendererInfo.IsInteractive)" @onclick="ReadAgain">Read again</button>
+        <button type="button" class="button button--small refresh" disabled="@(!RendererInfo.IsInteractive)" @onclick="RefreshListings">Refresh</button>
     </p>
 }
 else
@@ -212,7 +212,8 @@ else
     /// <summary>"month", or "6 months": the period counted as current releases.</summary>
     private string LastMonths => Current.Load().Cinemas.CurrentReleaseMonths is var m && m == 1 ? "month" : $"{m} months";
 
-    private Task ReadAgain() => Service.ReadAsync(force: true);
+    /// <summary>Reads every cinema again now, not the listings kept today (#146).</summary>
+    private Task RefreshListings() => Service.RefreshAsync();
 
     private void OrderPicked()
     {
