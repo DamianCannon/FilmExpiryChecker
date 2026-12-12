@@ -9,6 +9,11 @@ using FilmExpiryChecker.Web.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The app logs to its file (below) and the console, which the launcher keeps. Not to the Windows event log, which
+// CreateBuilder adds on Windows: routine warnings flooded it, and the tests, running this host, wrote into it too (#150).
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
+
 // Run as its built exe (by the launcher) the app is in Production, where the framework's own static files
 // (_framework/blazor.web.js) aren't mapped without this: the page would load but never come alive.
 builder.WebHost.UseStaticWebAssets();
