@@ -31,7 +31,8 @@ public sealed class PhoneSpecs : IDisposable
     /// <summary>The app with the phone on (or off), a catalogue of two films, and Netflix as the service.</summary>
     private TestApp App(bool phone = true)
     {
-        var app = new TestApp(dataRoot: _temp.Path).WithUser();
+        // On Now's date, not the PC's: the films' leaving dates are fixed, and would pass.
+        var app = new TestApp(dataRoot: _temp.Path, time: new FixedClock(Now, instantWaits: true)).WithUser();
         var settings = SettingsStore.Load(Data.SettingsFile);
         settings.Phone.Enabled = phone;
         settings.Phone.Port = PhonePort;
