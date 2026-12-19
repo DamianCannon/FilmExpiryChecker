@@ -398,6 +398,34 @@ public sealed class DiscoverPageSpecs : IDisposable
     }
 
     [Fact]
+    public void A_film_marked_never_and_then_logged_on_letterboxd_leaves_the_never_list()
+    {
+        SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"), Film("tm3", "Thief"));
+        new SkippedFilmStore(_data).Skip(Film("tm1", "Heat"), Now);
+        new SkippedFilmStore(_data).Skip(Film("tm2", "Ronin"), Now);
+        new SeenFilmStore(_data).AddFromFeed([new SeenFilm("Heat", 2000)], "example-user", Now);
+
+        using var context = Context();
+        var page = context.Render<DiscoverPage>();
+
+        Assert.Equal(("Thief", "Skipped (1)", "Ronin (2000)"),
+            (string.Join(" | ", Titles(page)), page.Find(".skipped summary").TextContent,
+             string.Join(" | ", page.FindAll(".skipped li").Select(li => li.TextContent.Replace("Bring back", "").Trim()))));
+    }
+
+    [Fact]
+    public void A_logged_film_no_longer_on_a_service_leaves_the_never_list_too()
+    {
+        SaveCatalogue(Film("tm2", "Ronin"));
+        File.WriteAllText(_data.SkippedFilmsFile, """[{"Id":"tm9","Title":"Paris, Texas","Year":1984,"SkippedAt":"2026-12-01T10:00:00+00:00"}]""");
+        new SeenFilmStore(_data).AddFromFeed([new SeenFilm("Paris, Texas", 1984)], "example-user", Now);
+
+        using var context = Context();
+
+        Assert.Empty(context.Render<DiscoverPage>().FindAll(".skipped"));
+    }
+
+    [Fact]
     public void A_film_skipped_before_never_existed_is_still_hidden()
     {
         SaveCatalogue(Film("tm1", "Heat"), Film("tm2", "Ronin"));

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using FilmExpiryChecker.Config;
 using FilmExpiryChecker.Discover;
+using FilmExpiryChecker.Letterboxd;
 using FilmExpiryChecker.Reporting;
 using FilmExpiryChecker.Storage;
 using FilmExpiryChecker.Web.Phone;
@@ -371,6 +372,21 @@ public sealed class PhoneSpecs : IDisposable
         Assert.Equal((303, 303, "tm1", "tm2", false, false),
             (never.Status, notNow.Status, string.Join(" ", new SkippedFilmStore(Data).Ids()), string.Join(" ", new NotNowFilmStore(Data).All().Select(f => f.Id)),
              page.Body.Contains("id=\"film-tm1\"", StringComparison.Ordinal), page.Body.Contains("id=\"film-tm2\"", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_film_marked_never_and_then_logged_on_letterboxd_leaves_the_phones_never_list()
+    {
+        using var app = App();
+        await Post(app, "never", "tm1");
+        await Post(app, "never", "tm2");
+        new SeenFilmStore(Data).AddFromFeed([new SeenFilm("Heat", 1995)], "example-user", Now);
+
+        var page = Parse((await Send(app, "GET", "/phone")).Body);
+
+        Assert.Equal(("Skipped (1)", 1, true),
+            (page.QuerySelector(".skipped summary")?.TextContent, page.QuerySelectorAll(".skipped li").Length,
+             page.QuerySelector(".skipped li")!.TextContent.Contains("Paperman")));
     }
 
     // ── The phone layout (owner's review of #113) ──────────────────────────────

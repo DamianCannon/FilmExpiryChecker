@@ -34,9 +34,10 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
         var notNow = new NotNowFilmStore(data, log).Active(now);
         var current = settings.Load();
         var ticked = Ticked(current);
+        var seen = new SeenFilmStore(data).Films;
 
         var cards = DiscoverList.Build(
-            StillToSee.From(catalogue, new SeenFilmStore(data).Films),
+            StillToSee.From(catalogue, seen),
             new LetterboxdFactsStore(data, log).Load(),
             skipped.Select(s => s.Id).ToHashSet(),
             onWatchlist,
@@ -49,8 +50,22 @@ public sealed class DiscoverSource(DataFolder data, LatestResults latest, Curren
         var services = ServicesOf(catalogue, names, ticked);
         // A film put off that's back early (leaving soon) has its card again, so it's not listed as put off.
         var shown = cards.Select(c => c.Film.Id).ToHashSet();
-        return new DiscoverView(cards, services, skipped.OrderByDescending(s => s.SkippedAt).ToList(), catalogue.Films.Count > 0,
+        return new DiscoverView(cards, services, StillListed(skipped, catalogue, seen), catalogue.Films.Count > 0,
             notNow.Where(f => !shown.Contains(f.Id)).ToList());
+    }
+
+    /// <summary>
+    /// The films marked Never, latest first, less those since logged on Letterboxd: seen hides them anyway, so
+    /// listing them only clutters the list. They stay in the file, so a Never still holds if the films seen are
+    /// imported again without them. A film no longer on a service is checked by its saved title and year.
+    /// </summary>
+    private static List<SkippedFilm> StillListed(List<SkippedFilm> skipped, Catalogue catalogue, IReadOnlyList<SeenFilm> seen)
+    {
+        var check = new SeenCheck(seen, catalogue.Films);
+        var byId = catalogue.Films.ToDictionary(f => f.Id);
+        return skipped
+            .Where(s => !check.HasSeen(byId.GetValueOrDefault(s.Id) ?? new CatalogueFilm { Id = s.Id, Title = s.Title, Year = s.Year }))
+            .OrderByDescending(s => s.SkippedAt).ToList();
     }
 
     /// <summary>
